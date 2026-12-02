@@ -35,6 +35,7 @@ committed to git; `data/raw/` and `data/csv/` are ignored (regenerate them).
   See `model/README.md`.
 - `backend/`: FastAPI service, paused. Push delivery is not configured (FCM planned).
 - `demo-video/`: local only, git-ignored. Never commit it.
+- `DEVELOPMENT_HANDOVER.md`: current project state and next steps (not durable rules).
 
 ## Sources
 
@@ -178,35 +179,27 @@ treat the station notes as a first guess.
 - Use release builds on the emulator (`flutter run --release`); debug builds use
   about twice the RAM.
 
-## Current status (as of 2026-12-03)
+## Operations
 
-- **Hourly forecast is live on the laptop.** Windows Task Scheduler task
-  "FloodSense hourly forecast" runs `model/run_hourly.ps1` at :10 past each hour
-  while logged in; log in `model/output/predict.log`. Remove with
-  `register_task.ps1 -Remove`. Each run: 5 JPS + 1 Open-Meteo request.
-- **Supabase is connected.** `model/.env` (service_role) and
-  `mobile_flutter/env.json` (anon) exist locally. The URL may end in `/rest/v1/`;
-  the code accepts both forms. Verified: anon can read `predictions`, and an anon
-  write returns 401.
+- **Hourly forecast:** Windows Task Scheduler task "FloodSense hourly forecast"
+  runs `model/run_hourly.ps1` at :10 past each hour while the user is logged in;
+  log in `model/output/predict.log`. Register / remove with
+  `model/register_task.ps1` (`-Remove`). One manual run: `python predict.py`
+  (`--no-fetch` reuses the last download, `--no-publish` skips Supabase).
+- **Supabase URL** may be given with or without `/rest/v1/`; the code accepts both.
 - **Run the app:** `flutter run --release --dart-define-from-file=env.json`.
-  To test without Supabase: `--dart-define=FORECAST_URL=http://10.0.2.2:8765/predictions.json`
-  and serve a JSON list of rows with `python -m http.server 8765` (build rows
-  with `predict.to_row()`).
-- **Emulator:** `Medium_Phone`. RAM was raised from 2 to 4 GB (backup
-  `config.ini.bak-2gb` in the AVD folder). If it hangs, cold boot with
+  Test without Supabase: `--dart-define=FORECAST_URL=http://10.0.2.2:8765/predictions.json`
+  and serve a JSON list of rows (built with `predict.to_row()`) via
+  `python -m http.server 8765`.
+- **Emulator** `Medium_Phone` needs 4 GB RAM; if it hangs, cold boot with
   `emulator -avd Medium_Phone -no-snapshot-load`.
+- **Verifying changes:** `flutter analyze` + `flutter test`; for model or pipeline
+  edits, compare `predict.forecast()` output and `make_windows()` results on a
+  frozen live snapshot, and check that `build` reproduces the committed
+  `floodsense_hourly.csv`.
 
-## Open items / next steps
+## Project state
 
-- Bukit Tumbuh's app coordinates (5.31, 103.10) are approximate; verify them
-  against the JPS station list, because the 5 km alert zone depends on them.
-- Warning-level skill is weak (see Model). Collect the 2025/26 monsoon
-  (`history --start 2025-01 ...`), re-test, and retrain.
-- The tide series averages ~1.04 m, not ~0: check Open-Meteo's sea-level datum.
-- Pulau Bahagia's -1.88 m readings are unverified (real drawdown or a fault?).
-- Report "related work": compare with JPS's official MyPublicInfoBanjir app
-  (current readings and warnings, but no forecast and no location-based alerts).
-- Not built yet: forecast-based notifications, FCM topic-per-zone push (backend
-  paused), and live data for the other stations (Drawbridge is a hardcoded real
-  reading; Besut / Dungun / Kemaman are sample data).
-- The README's YouTube demo link is still a placeholder (`VIDEO_ID`).
+Current status, known issues, decisions and the prioritised next steps live in
+[`DEVELOPMENT_HANDOVER.md`](DEVELOPMENT_HANDOVER.md). Read it at the start of a
+session and update it at the end. Keep this file to durable rules and facts.
