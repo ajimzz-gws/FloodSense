@@ -162,3 +162,50 @@ treat the station notes as a first guess.
   Bukit Tumbuh WL + 4 rain gauges; 7 days, one request each, polite
   delay) + Open-Meteo marine forecast, applies the same QC and features as
   training, and refuses to forecast if the last reading is > 3 h old.
+
+## App conventions (`mobile_flutter/`)
+
+- Every stage is shown as colour + icon + word (never colour alone); all user
+  text lives in `lib/l10n/strings.dart` in BOTH English and Bahasa Melayu, using
+  the JPS stage names (Normal / Waspada / Amaran / Bahaya).
+- Home order: status card (level, "as of" time, what to do) -> am-I-affected
+  line -> LSTM forecast -> MET weather -> river levels (table folded).
+  Refresh is pull-down; Demo mode lives in Settings only.
+- Alerts: once per rise, for users inside a station's 5 km zone (or "my station"
+  if that setting is on). The memory is persisted (`alerted_<id>` in prefs), and
+  live stations are not judged until their first live reading arrives.
+- Use release builds on the emulator (`flutter run --release`); debug builds use
+  about twice the RAM.
+
+## Current status (as of 2026-12-03)
+
+- **Hourly forecast is live on the laptop.** Windows Task Scheduler task
+  "FloodSense hourly forecast" runs `model/run_hourly.ps1` at :10 past each hour
+  while logged in; log in `model/output/predict.log`. Remove with
+  `register_task.ps1 -Remove`. Each run: 5 JPS + 1 Open-Meteo request.
+- **Supabase is connected.** `model/.env` (service_role) and
+  `mobile_flutter/env.json` (anon) exist locally. The URL may end in `/rest/v1/`;
+  the code accepts both forms. Verified: anon can read `predictions`, and an anon
+  write returns 401.
+- **Run the app:** `flutter run --release --dart-define-from-file=env.json`.
+  To test without Supabase: `--dart-define=FORECAST_URL=http://10.0.2.2:8765/predictions.json`
+  and serve a JSON list of rows with `python -m http.server 8765` (build rows
+  with `predict.to_row()`).
+- **Emulator:** `Medium_Phone`. RAM was raised from 2 to 4 GB (backup
+  `config.ini.bak-2gb` in the AVD folder). If it hangs, cold boot with
+  `emulator -avd Medium_Phone -no-snapshot-load`.
+
+## Open items / next steps
+
+- Bukit Tumbuh's app coordinates (5.31, 103.10) are approximate; verify them
+  against the JPS station list, because the 5 km alert zone depends on them.
+- Warning-level skill is weak (see Model). Collect the 2025/26 monsoon
+  (`history --start 2025-01 ...`), re-test, and retrain.
+- The tide series averages ~1.04 m, not ~0: check Open-Meteo's sea-level datum.
+- Pulau Bahagia's -1.88 m readings are unverified (real drawdown or a fault?).
+- Report "related work": compare with JPS's official MyPublicInfoBanjir app
+  (current readings and warnings, but no forecast and no location-based alerts).
+- Not built yet: forecast-based notifications, FCM topic-per-zone push (backend
+  paused), and live data for the other stations (Drawbridge is a hardcoded real
+  reading; Besut / Dungun / Kemaman are sample data).
+- The README's YouTube demo link is still a placeholder (`VIDEO_ID`).
