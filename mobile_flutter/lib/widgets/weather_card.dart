@@ -65,15 +65,9 @@ class _WeatherCardState extends State<WeatherCard> {
             const Icon(Icons.cloud_rounded, size: 26, color: AppTheme.primary),
             const SizedBox(width: 8),
             Expanded(child: Text(s.weatherTitle, style: text.titleLarge)),
-            if (result != null)
-              IconButton(
-                tooltip: s.retry,
-                iconSize: 28,
-                onPressed: loading ? null : () => app.loadForecast(force: true),
-                icon: loading
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : const Icon(Icons.refresh_rounded),
-              ),
+            // Refresh is pull-down on the whole Home page; just show progress.
+            if (result != null && loading)
+              const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
           ]),
           Text(s.metSource(st.district), style: text.bodySmall),
           const SizedBox(height: 12),

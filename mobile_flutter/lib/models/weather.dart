@@ -60,7 +60,7 @@ IconData weatherIconOf(String ms) {
   final t = ms.toLowerCase();
   if (t.contains('ribut petir')) return Icons.thunderstorm_rounded;
   if (t.contains('tiada hujan')) return Icons.wb_sunny_rounded;
-  if (t.contains('hujan')) return Icons.umbrella_rounded;
+  if (t.contains('hujan')) return Icons.water_drop_rounded;
   if (t.contains('jerebu')) return Icons.blur_on_rounded;
   if (t.contains('berangin')) return Icons.air_rounded;
   return Icons.cloud_rounded;

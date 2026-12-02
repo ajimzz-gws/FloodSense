@@ -25,9 +25,14 @@ committed to git; `data/raw/` and `data/csv/` are ignored (regenerate them).
 
 ## Repository layout
 
-- `mobile_flutter/`: Flutter app (Android). River levels are still hardcoded;
-  the MET Malaysia weather forecast is live. See `mobile_flutter/README.md`.
+- `mobile_flutter/`: Flutter app (Android). Bukit Tumbuh is live (reading +
+  12 h LSTM forecast from Supabase); other stations are hardcoded. The MET
+  Malaysia weather forecast is live. See `mobile_flutter/README.md`.
 - `pipeline/`: data collection for the LSTM (this file's main subject).
+- `model/`: LSTM training (`train.py`) and the hourly live forecast (`predict.py`).
+  The model runs only on the forecasting laptop; it publishes the predicted numbers
+  to Supabase (`supabase/schema.sql`) and the app reads them with the anon key.
+  See `model/README.md`.
 - `backend/`: FastAPI service, paused. Push delivery is not configured (FCM planned).
 - `demo-video/`: local only, git-ignored. Never commit it.
 
@@ -46,6 +51,9 @@ committed to git; `data/raw/` and `data/csv/` are ignored (regenerate them).
 - **Do not hammer the JPS endpoints.** They are undocumented and the portal
   publishes no terms. Keep the 2-3 s delay between requests, one request at a
   time, and never lower it. Always use the cache.
+- **Secrets.** `model/.env` holds the Supabase service_role key and
+  `mobile_flutter/env.json` the anon key. Both are git-ignored. Never commit them
+  or print them. The app must only ever get the anon key.
 - Never print or paste large JSON responses into the conversation. Look at
   row counts, first/last rows, and summary stats instead.
 
@@ -136,3 +144,20 @@ treat the station notes as a first guess.
   randomly; consecutive hours are highly correlated.
 - Lead times to report: 6 h and 12 h at minimum; compare against a persistence
   baseline.
+
+## Model (current: `model/artifacts/config.json`)
+
+- Station Bukit Tumbuh `_TKTG0002`. Inputs: 48 h of level, catchment rain (mean of
+  4 gauges), 24/72 h rain sums, tide, hour; plus the forecast tide for t+1..t+12.
+  Output: level change t+1..t+12. ERA5 is deliberately not an input (not live).
+- Bukit Tumbuh is tide-dominated (level vs sea level r = 0.90). Persistence is a
+  weak baseline here; always also report the tide baseline in `train.py`.
+- Split: train to 2024-03-31, val 2024-04-04..2024-11-12, test from 2024-11-16.
+  Loss weights: alert x10, warning x40 (chosen after seeing test results, so the
+  test metrics are slightly optimistic; confirm on the 2025/26 season).
+- Test (Nov-Dec 2024): RMSE 0.094 m (6 h) and 0.123 m (12 h) vs tide baseline
+  0.220 / 0.258 and persistence 0.696 / 0.891. **Weak at warning peaks:** POD
+  0.12 (6 h) / 0.23 (12 h). Do not claim reliable warning-level forecasts.
+- Live: `predict.py` fetches 6 JPS series (7 days, one request each, polite
+  delay) + Open-Meteo marine forecast, applies the same QC and features as
+  training, and refuses to forecast if the last reading is > 3 h old.

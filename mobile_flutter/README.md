@@ -1,17 +1,23 @@
 # FloodSense (Flutter prototype)
 
-Flood alert app for Terengganu river stations. **Prototype:** all data is hardcoded and
-the app runs without the backend.
+Flood alert app for Terengganu river stations. **Prototype:** Bukit Tumbuh is live. The other
+stations use hardcoded readings, and the app does not use the FastAPI backend.
 
 **Live data:** the weather forecast comes from MET Malaysia via the government open data API,
-so it needs internet. If the request fails, the app shows the last forecast it saved. River levels
-are still hardcoded.
+so it needs internet. If the request fails, the app shows the last forecast it saved.
+
+**Live LSTM forecast:** Bukit Tumbuh's reading and 12 h forecast come from Supabase. The forecasting
+laptop publishes them (see `../model/README.md`). Copy `env.example.json` to `env.json`, fill in the
+Supabase URL and the **anon** key (read-only, safe in an app), and pass it at build time. `env.json`
+is git-ignored. For a local test without Supabase,
+`--dart-define=FORECAST_URL=http://10.0.2.2:8765/predictions.json` reads a JSON file instead.
 
 ## Run
 
 ```powershell
 flutter emulators --launch Medium_Phone
-flutter run --release
+Copy-Item env.example.json env.json      # first time only; then fill in the values
+flutter run --release --dart-define-from-file=env.json
 ```
 
 Use `--release` on the 2 GB emulator. Debug builds use about twice the memory and Android's
@@ -51,6 +57,9 @@ The other three stations (Besut, Dungun, Kemaman) are **sample data**, marked as
 | `lib/services/weather_service.dart` | 7-day MET Malaysia forecast from `api.data.gov.my/weather/forecast` (no key), cached for offline use |
 | `lib/models/weather.dart` | Forecast model, Malay→English translation of MET phrases, rain severity |
 | `lib/widgets/weather_card.dart` | Forecast card on Home (below the water level) |
+| `lib/widgets/forecast_card.dart` | LSTM river-level forecast: chart, summary, 3/6/12 h tiles |
+| `lib/services/prediction_service.dart` | Reads the latest prediction from Supabase (anon key), cached offline |
+| `lib/config.dart` | Build-time config (`--dart-define-from-file=env.json`) |
 | `assets/icon/` | App icon source (logo). Regenerate with `dart run flutter_launcher_icons` |
 | `lib/l10n/strings.dart` | All English and Malay text |
 | `lib/screens/` | Home, Stations, Map, Settings, Demo, full-screen Alert |

@@ -12,6 +12,8 @@ import '../services/alert_engine.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../services/weather_service.dart';
+import '../services/prediction_service.dart';
+import '../models/prediction.dart';
 import '../theme/app_theme.dart';
 
 /// An alert the UI should show full-screen.
@@ -30,10 +32,12 @@ class AppState extends ChangeNotifier {
     required NotificationService notifications,
     required LocationService location,
     required WeatherService weather,
+    required PredictionService predictions,
   })  : _prefs = prefs,
         _notifications = notifications,
         _location = location,
-        _weather = weather {
+        _weather = weather,
+        _predictions = predictions {
     _language = AppLanguage.values[_prefs.getInt('language') ?? 0];
     _textScale = _prefs.getDouble('textScale') ?? 1.0;
     _trackingEnabled = _prefs.getBool('tracking') ?? true;
@@ -41,7 +45,12 @@ class AppState extends ChangeNotifier {
     final saved = _prefs.getString('myStation');
     if (saved != null && stations.any((s) => s.id == saved)) _myStationId = saved;
     for (final s in stations) {
-      _lastNotified[s.id] = FloodLevel.normal;
+      // Remembered across app restarts, so an ongoing flood alerts once per
+      // rise rather than on every app open.
+      final alerted = _prefs.getInt('alerted_${s.id}');
+      _lastNotified[s.id] = alerted != null && alerted < FloodLevel.values.length
+          ? FloodLevel.values[alerted]
+          : FloodLevel.normal;
     }
   }
 
@@ -49,6 +58,7 @@ class AppState extends ChangeNotifier {
   final NotificationService _notifications;
   final LocationService _location;
   final WeatherService _weather;
+  final PredictionService _predictions;
 
   final List<Station> stations = buildStations();
   final Map<String, FloodLevel> _lastNotified = {};
@@ -58,7 +68,7 @@ class AppState extends ChangeNotifier {
   late double _textScale;
   late bool _trackingEnabled;
   late bool _alertMyStation;
-  String _myStationId = '0670341WL';
+  String _myStationId = '_TKTG0002'; // Bukit Tumbuh: live LSTM forecast
 
   AppLanguage get language => _language;
   S get s => S(_language);
@@ -101,6 +111,11 @@ class AppState extends ChangeNotifier {
 
   /// Fetch the forecast for my station. Re-uses a result less than
   /// 30 minutes old unless [force] is set.
+  /// Pull-to-refresh on Home: river forecast and weather together.
+  Future<void> refreshAll() async {
+    await Future.wait([loadPredictions(), loadForecast(force: true)]);
+  }
+
   Future<void> loadForecast({bool force = false}) async {
     final id = myStation.metLocationId;
     final have = _forecasts[id];
@@ -163,6 +178,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> initPermissionsAndTracking() async {
     loadForecast();
+    loadPredictions();
+    _predictionTimer ??=
+        Timer.periodic(const Duration(minutes: 10), (_) => loadPredictions());
     await _notifications.requestPermission();
     if (_trackingEnabled) await _enableTracking();
     _evaluateAll();
@@ -232,7 +250,7 @@ class AppState extends ChangeNotifier {
   /// Jump to just inside a level (normal = back to the real reading).
   void jumpTo(String stationId, FloodLevel level) {
     final st = stationById(stationId);
-    setLevel(stationId, level == FloodLevel.normal ? st.realLevel : st.thresholdFor(level) + 0.05);
+    setLevel(stationId, level == FloodLevel.normal ? st.demoNormalLevel : st.thresholdFor(level) + 0.05);
   }
 
   void setPretendAtStation(String? stationId) {
@@ -270,7 +288,7 @@ class AppState extends ChangeNotifier {
     stopScenario();
     for (final st in stations) {
       st.resetToReal();
-      _lastNotified[st.id] = st.level;
+      _setLastNotified(st.id, st.level);
     }
     _pretendAtStationId = null;
     notifyListeners();
@@ -287,6 +305,12 @@ class AppState extends ChangeNotifier {
     return a;
   }
 
+  void _setLastNotified(String id, FloodLevel level) {
+    if (_lastNotified[id] == level) return;
+    _lastNotified[id] = level;
+    _prefs.setInt('alerted_$id', level.index);
+  }
+
   void _evaluateAll() {
     for (final st in stations) {
       _evaluate(st);
@@ -294,12 +318,16 @@ class AppState extends ChangeNotifier {
   }
 
   void _evaluate(Station st) {
+    // A live station shows a placeholder reading until the first live one
+    // arrives. Judging alerts on it would look like "the water fell" and
+    // wipe the saved alert memory, so wait for real data (or a demo value).
+    if (st.liveForecast && !st.hasLiveReading && !st.isDemoValue) return;
     final decision = AlertEngine.decide(
       current: st.level,
       lastNotified: _lastNotified[st.id]!,
       inZone: isAffected(st),
     );
-    _lastNotified[st.id] = decision.lastNotified;
+    _setLastNotified(st.id, decision.lastNotified);
     if (decision.notify) _fireAlert(st);
   }
 
@@ -316,8 +344,44 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- LSTM forecast (published by the FloodSense laptop) ----------
+  final Map<String, PredictionResult> _predictionResults = {};
+  final Set<String> _predictionLoading = {};
+  final Set<String> _predictionFailed = {};
+  Timer? _predictionTimer;
+
+  bool get predictionsConfigured => _predictions.configured;
+  PredictionResult? predictionFor(Station st) => _predictionResults[st.id];
+  bool predictionLoading(Station st) => _predictionLoading.contains(st.id);
+  bool predictionFailed(Station st) => _predictionFailed.contains(st.id);
+
+  /// Fetch the newest forecast for every live station. The observed level in
+  /// it becomes the station's current reading, so alerts run on live data.
+  Future<void> loadPredictions() async {
+    if (!_predictions.configured) return;
+    for (final st in stations.where((s) => s.liveForecast)) {
+      if (_predictionLoading.contains(st.id)) continue;
+      _predictionLoading.add(st.id);
+      _predictionFailed.remove(st.id);
+      notifyListeners();
+      try {
+        final r = await _predictions.fetchLatest(st.id);
+        _predictionResults[st.id] = r;
+        st.applyLiveReading(r.prediction.observedLevel, myt(r.prediction.basedOn));
+      } catch (e) {
+        debugPrint('[Prediction] $e');
+        _predictionFailed.add(st.id);
+      } finally {
+        _predictionLoading.remove(st.id);
+        notifyListeners();
+        _evaluate(st);
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _predictionTimer?.cancel();
     _scenario?.cancel();
     _location.stop();
     super.dispose();

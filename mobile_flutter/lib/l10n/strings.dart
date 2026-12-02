@@ -63,6 +63,22 @@ class S {
   String outZone(String km, String radius) => _t(
       'You are $km km away, outside the $radius km alert zone.',
       'Anda $km km dari stesen, di luar zon amaran $radius km.');
+  String atStation(String radius) => _t(
+      'You are at this station, INSIDE the $radius km alert zone.',
+      'Anda berada di stesen ini, DALAM zon amaran $radius km.');
+  String liveAsOf(String time) => _t('Live · as of $time', 'Langsung · pada $time');
+  String readingOf(String when) => _t('Reading of $when', 'Bacaan pada $when');
+  String get demoValueNote => _t('Demo value (not real)', 'Nilai demo (bukan sebenar)');
+  String get showLevels => _t('Show all levels', 'Tunjuk semua paras');
+  String get hideLevels => _t('Hide levels', 'Sembunyi paras');
+  String get sourceLive => _t(
+      'Source: JPS readings · forecast by FloodSense LSTM',
+      'Sumber: bacaan JPS · ramalan oleh LSTM FloodSense');
+  String get legend => _t('Legend', 'Petunjuk');
+  String get myStationMap => _t('My station', 'Stesen saya');
+  String get allStations => _t('All stations', 'Semua stesen');
+  String get youAreHere => _t('You are here', 'Anda di sini');
+  String kmAway(String km) => _t('$km km away', '$km km dari sini');
   String get pretendingHere => _t(
       'Demo: pretending you are at this station.',
       'Demo: berpura-pura anda berada di stesen ini.');
@@ -104,6 +120,38 @@ class S {
     const ms = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
     return '${d.day} ${(_ms ? ms : en)[d.month - 1]}';
   }
+
+  // LSTM forecast
+  String get forecastTitle => _t('River level forecast', 'Ramalan paras sungai');
+  String get forecastSubtitle =>
+      _t('FloodSense LSTM model · next 12 hours', 'Model LSTM FloodSense · 12 jam akan datang');
+  String get forecastNotConnected => _t(
+      'Live forecast is not connected yet.',
+      'Ramalan langsung belum disambungkan.');
+  String get forecastLoading => _t('Loading forecast…', 'Memuatkan ramalan…');
+  String get forecastFailed => _t(
+      'Could not load the forecast. Check your internet connection.',
+      'Ramalan tidak dapat dimuatkan. Semak sambungan internet anda.');
+  String forecastReach(String level, String time, String metres) => _t(
+      'Expected to reach ${level.toUpperCase()} around $time ($metres).',
+      'Dijangka mencapai paras ${level.toUpperCase()} sekitar $time ($metres).');
+  String forecastStay(String level, String metres, String time) => _t(
+      'Expected to stay ${level.toUpperCase()}. Highest: $metres around $time.',
+      'Dijangka kekal ${level.toUpperCase()}. Tertinggi: $metres sekitar $time.');
+  String inHours(int h) => _t('In $h h', 'Dalam $h jam');
+  String get observedLabel => _t('Observed', 'Dicerap');
+  String get forecastLabel => _t('Forecast', 'Ramalan');
+  String forecastStale(int hours) => _t(
+      'This forecast is $hours h old. The forecasting computer may be offline.',
+      'Ramalan ini berusia $hours jam. Komputer ramalan mungkin di luar talian.');
+  String forecastCached(String when) => _t(
+      'Offline: showing the forecast saved at $when.',
+      'Luar talian: menunjukkan ramalan yang disimpan pada $when.');
+  String forecastAccuracy(String e6, String e12) => _t(
+      'Typical error: ±$e6 m at 6 h, ±$e12 m at 12 h.',
+      'Ralat biasa: ±$e6 m pada 6 jam, ±$e12 m pada 12 jam.');
+  String get liveData => _t('Live data', 'Data langsung');
+  String get nowShort => _t('Now', 'Kini');
 
   // Stations
   String get stationsTitle => _t('River stations', 'Stesen sungai');

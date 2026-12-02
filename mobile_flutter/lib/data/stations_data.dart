@@ -4,7 +4,8 @@ import '../models/station.dart';
 
 /// Hardcoded station data for the prototype.
 ///
-/// The first station is real data from InfoBanjir (publicinfobanjir.water.gov.my).
+/// Bukit Tumbuh is LIVE (see below). Drawbridge is a real InfoBanjir reading,
+/// hardcoded (publicinfobanjir.water.gov.my).
 /// The others are SAMPLE stations with made-up readings and thresholds, only
 /// there so the map and list have something to compare against. They are
 /// labelled "Sample data" everywhere in the app.
@@ -12,6 +13,26 @@ import '../models/station.dart';
 /// metLocationId is the MET Malaysia forecast district for each station
 /// (from api.data.gov.my/weather/forecast).
 List<Station> buildStations() => [
+      // LIVE: readings and a 12 h LSTM forecast come from the FloodSense
+      // laptop via Supabase (model/predict.py). The values below are only a
+      // fallback until the first live reading arrives.
+      // Coordinates are approximate - verify against the JPS station list.
+      Station(
+        id: '_TKTG0002',
+        name: 'Sg. Terengganu di Bukit Tumbuh (F1)',
+        district: 'Kuala Terengganu',
+        river: 'Sungai Terengganu',
+        basin: 'Sg. Terengganu',
+        location: const LatLng(5.3100, 103.1000),
+        normalLevel: 0.50,
+        alertLevel: 1.60,
+        warningLevel: 2.00,
+        dangerLevel: 2.50,
+        realLevel: 0.32,
+        realReadingTime: DateTime(2026, 12, 2, 17, 0),
+        metLocationId: 'Ds048',
+        liveForecast: true,
+      ),
       Station(
         id: '0670341WL',
         name: 'Sg. Terengganu di Drawbridge (F1)',

@@ -24,8 +24,9 @@
 9. [Accessibility](#accessibility)
 10. [Testing](#testing)
 11. [Data Pipeline (LSTM)](#data-pipeline-lstm)
-12. [Backend (paused)](#backend-paused)
-13. [Roadmap](#roadmap)
+12. [LSTM Forecast](#lstm-forecast-runs-on-the-laptop)
+13. [Backend (paused)](#backend-paused)
+14. [Roadmap](#roadmap)
 
 ---
 
@@ -62,7 +63,8 @@ This is a **prototype** for a university project.
 
 | Part | Status |
 |---|---|
-| River levels | **Hardcoded** from a real InfoBanjir reading (see [Data Sources](#data-sources)); changed live through Demo mode |
+| River levels | **Bukit Tumbuh is live** (via the laptop + Supabase); other stations are hardcoded from InfoBanjir readings |
+| River forecast | **LSTM, 12 h ahead** for Bukit Tumbuh, updated hourly by the laptop |
 | Weather forecast | **Live** from MET Malaysia, with an offline fallback |
 | Alerts | Decided **on the phone** (local notifications) |
 | Location tracking | Continuous, as an Android foreground service |
@@ -94,6 +96,8 @@ FloodSense/
 │   ├── floodsense_collect.py    # JPS gauges + Open-Meteo → hourly model table
 │   ├── requirements.txt
 │   └── data/floodsense_hourly.csv   # merged table (raw cache is git-ignored)
+├── model/                       ← LSTM training + hourly live forecast (runs on the laptop)
+├── supabase/schema.sql          ← `predictions` table (laptop writes, app reads)
 ├── backend/                     ← FastAPI backend (paused)
 └── CLAUDE.md                    ← Project notes: data sources, rules, data traps, modelling plan
 ```
@@ -112,8 +116,11 @@ FloodSense/
 cd mobile_flutter
 flutter pub get
 flutter emulators --launch Medium_Phone   # or plug in a phone
-flutter run --release
+cp env.example.json env.json            # then paste your Supabase URL + anon key
+flutter run --release --dart-define-from-file=env.json
 ```
+
+Without `env.json` the app still runs; the live forecast card says it's not connected.
 
 > **Tip:** use `--release` on low-memory emulators (2 GB). Debug builds use about twice the RAM,
 > and Android may close the app.
@@ -236,6 +243,27 @@ tier is for noncommercial use only.
 
 ---
 
+## LSTM Forecast (runs on the laptop)
+
+A PyTorch LSTM forecasts **Bukit Tumbuh** water level for the next 12 hours. The model lives only
+on the forecasting laptop. Every hour it fetches fresh readings, predicts, and publishes **just the
+numbers** to Supabase. The app shows them as a forecast chart with a plain-language summary
+("Expected to reach WARNING around 23:00").
+
+```
+JPS + Open-Meteo ──► laptop: model/predict.py (LSTM) ──► Supabase ──► Flutter app
+```
+
+| Test (Nov–Dec 2024) | LSTM | Tide baseline | Persistence |
+|---|---|---|---|
+| RMSE 6 h | **0.094 m** | 0.220 m | 0.696 m |
+| RMSE 12 h | **0.123 m** | 0.258 m | 0.891 m |
+
+The LSTM is still weak at the rare **Warning-level** peaks. Setup, Supabase connection, hourly
+scheduling and limitations are in [`model/README.md`](model/README.md).
+
+---
+
 ## Backend (paused)
 
 `backend/` is a **FastAPI** service with station, user, prediction and notification endpoints, using
@@ -257,7 +285,9 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload   # docs at http://localhos
 - [ ] **Firebase Cloud Messaging** topic alerts per zone (server-side), as described above
 - [ ] Connect the app to the **backend** (user profiles, alert zones, history)
 - [x] **Data pipeline** for the LSTM (JPS gauges + Open-Meteo → hourly table)
-- [ ] **Train the LSTM** (48 h input, 6 h / 12 h lead times, time-based split, persistence baseline) and replace the placeholder formula in `backend/routers/predictions.py`
+- [x] **LSTM** trained (6 h / 12 h, time-based split, persistence + tide baselines), hourly live forecast published via Supabase
+- [ ] Better **Warning-level peak** detection (more flood seasons, upstream stations)
+- [ ] Forecast-based early warning notifications (alert when the *forecast* reaches a stage)
 - [ ] Map tiles from a production tile provider (OpenStreetMap's public tiles are fine for a demo only)
 - [ ] Nearest relief centre (PPS) directions in Danger alerts
 - [ ] iOS build

@@ -57,7 +57,7 @@ import json
 import random
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -86,6 +86,8 @@ MISSING = -9999.0
 # Bukit Tumbuh: 34 readings on 19 days). Mask every code listed here.
 MISSING_CODES = (-9999.0, -99.99)
 TZ = "Asia/Kuala_Lumpur"
+# Malaysia is UTC+8 all year (no DST). JPS timestamps are in this local time.
+MYT = timezone(timedelta(hours=8))
 
 # --------------------------------------------------------------------------
 # Quality control (applied in build(), on the 5-minute `clean` series)
@@ -423,7 +425,8 @@ def collect_weather_live(days: int) -> None:
 def collect_live(stations: list[str], days: int) -> None:
     """Fetch the most recent window from every source. Overwrites each run."""
     sess = session()
-    end = datetime.now()
+    # JPS expects Malaysian local time, whatever the laptop's time zone is.
+    end = datetime.now(MYT).replace(tzinfo=None)
     start = end - timedelta(days=days)
     for station in stations:
         meta = STATIONS[station]
@@ -447,8 +450,9 @@ def collect_live(stations: list[str], days: int) -> None:
 # Build
 # --------------------------------------------------------------------------
 
-def to_frame(station: str, kind: str):
-    """Load every cached month for one station/series into a DataFrame."""
+def to_frame(station: str, kind: str, live: bool = False):
+    """Load every cached month for one station/series into a DataFrame.
+    live=True loads only the latest `live` fetch (used by model/predict.py)."""
     import pandas as pd
 
     folder = cache_path(station, kind, "x").parent
@@ -457,7 +461,7 @@ def to_frame(station: str, kind: str):
 
     rows = []
     for path in sorted(folder.glob("*.json")):
-        if path.stem == "live":
+        if (path.stem == "live") != live:
             continue
         payload = json.loads(path.read_text(encoding="utf-8"))
         rows.extend(payload.get("values") or [])
@@ -486,8 +490,9 @@ def to_frame(station: str, kind: str):
     return out
 
 
-def om_frame(kind: str):
-    """Load cached Open-Meteo responses into an hourly DataFrame."""
+def om_frame(kind: str, live: bool = False):
+    """Load cached Open-Meteo responses into an hourly DataFrame.
+    live=True loads only `<kind>_live.json` (recent past + forecast)."""
     import pandas as pd
 
     folder = RAW / "openmeteo"
@@ -496,7 +501,7 @@ def om_frame(kind: str):
 
     frames = []
     for path in sorted(folder.glob(f"{kind}_*.json")):
-        if path.stem.endswith("_live"):
+        if path.stem.endswith("_live") != live:
             continue
         hourly = (json.loads(path.read_text(encoding="utf-8"))
                   .get("hourly") or {})

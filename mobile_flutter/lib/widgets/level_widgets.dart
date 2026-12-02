@@ -172,9 +172,9 @@ class ThresholdTable extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 6),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: l == current ? LevelStyle.of(l).background.withValues(alpha: 0.18) : null,
+            color: l == current ? LevelStyle.of(l).tint : null,
             border: Border.all(
-              color: l == current ? LevelStyle.of(l).background : const Color(0xFFDCE3EA),
+              color: l == current ? LevelStyle.of(l).outline : const Color(0xFFDCE3EA),
               width: l == current ? 2.5 : 1,
             ),
             borderRadius: BorderRadius.circular(12),

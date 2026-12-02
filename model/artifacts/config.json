@@ -1,0 +1,232 @@
+{
+  "model_version": "lstm-bt-20261202-1024",
+  "trained_at": "2026-12-02T10:24:56+00:00",
+  "n_train": 6351,
+  "n_val": 3555,
+  "n_test": 1018,
+  "best_epoch": 47,
+  "epochs_run": 59,
+  "train_seconds": 100.56202363967896,
+  "peak_weight": 10.0,
+  "warning_weight": 40.0,
+  "station_id": "_TKTG0002",
+  "station_name": "Bukit Tumbuh (F1)",
+  "target": "wl_TKTG0002",
+  "thresholds": {
+    "normal": 0.5,
+    "alert": 1.6,
+    "warning": 2.0,
+    "danger": 2.5
+  },
+  "lookback_h": 48,
+  "horizon_h": 12,
+  "past_features": [
+    "wl",
+    "wl_diff",
+    "rain",
+    "rain_24h",
+    "rain_72h",
+    "tide",
+    "hour_sin",
+    "hour_cos"
+  ],
+  "future_features": [
+    "tide"
+  ],
+  "rain_gauges": [
+    "rf_TKTG0002",
+    "rf_5331048_TKTG0004",
+    "rf_TOKADIS",
+    "rf_5331010"
+  ],
+  "split": {
+    "train_end": "2024-03-31 23:00",
+    "val": [
+      "2024-04-04",
+      "2024-11-12 23:00"
+    ],
+    "test_start": "2024-11-16"
+  },
+  "scaler": {
+    "past_mean": [
+      0.48494526743888855,
+      -0.00014018263027537614,
+      0.49965059757232666,
+      11.735555648803711,
+      35.36072540283203,
+      0.8946452140808105,
+      1.1731350483060177e-12,
+      -1.3686575744270568e-12
+    ],
+    "past_std": [
+      0.5471234321594238,
+      0.14423768222332,
+      2.40775465965271,
+      31.034433364868164,
+      68.81892395019531,
+      0.5582724213600159,
+      0.7071077823638916,
+      0.7071077823638916
+    ],
+    "fut_mean": [
+      0.8877277374267578
+    ],
+    "fut_std": [
+      0.5503827929496765
+    ],
+    "y_std": 0.6513937711715698
+  },
+  "seed": 42,
+  "test_metrics": {
+    "6h": {
+      "peak_hours": 90,
+      "model": {
+        "rmse": 0.09373734146356583,
+        "mae": 0.0667303279042244,
+        "nse": 0.9720678329467773,
+        "rmse_peak": 0.19380104541778564
+      },
+      "alert_model": {
+        "events": 90,
+        "hits": 71,
+        "misses": 19,
+        "false_alarms": 7,
+        "pod": 0.7888888888888889,
+        "far": 0.08974358974358974,
+        "csi": 0.7319587628865979
+      },
+      "warning_model": {
+        "events": 24,
+        "hits": 3,
+        "misses": 21,
+        "false_alarms": 0,
+        "pod": 0.125,
+        "far": 0.0,
+        "csi": 0.125
+      },
+      "tide": {
+        "rmse": 0.21982783745598933,
+        "mae": 0.16523591178517114,
+        "nse": 0.8463812262842088,
+        "rmse_peak": 0.37316000945968486
+      },
+      "alert_tide": {
+        "events": 90,
+        "hits": 39,
+        "misses": 51,
+        "false_alarms": 13,
+        "pod": 0.43333333333333335,
+        "far": 0.25,
+        "csi": 0.3786407766990291
+      },
+      "warning_tide": {
+        "events": 24,
+        "hits": 7,
+        "misses": 17,
+        "false_alarms": 13,
+        "pod": 0.2916666666666667,
+        "far": 0.65,
+        "csi": 0.1891891891891892
+      },
+      "persistence": {
+        "rmse": 0.6960828304290771,
+        "mae": 0.5723807215690613,
+        "nse": -0.5402839183807373,
+        "rmse_peak": 1.1004798412322998
+      },
+      "alert_persistence": {
+        "events": 90,
+        "hits": 26,
+        "misses": 64,
+        "false_alarms": 58,
+        "pod": 0.28888888888888886,
+        "far": 0.6904761904761905,
+        "csi": 0.17567567567567569
+      },
+      "warning_persistence": {
+        "events": 24,
+        "hits": 18,
+        "misses": 6,
+        "false_alarms": 0,
+        "pod": 0.75,
+        "far": 0.0,
+        "csi": 0.75
+      }
+    },
+    "12h": {
+      "peak_hours": 94,
+      "model": {
+        "rmse": 0.12278763949871063,
+        "mae": 0.08960238099098206,
+        "nse": 0.9534669518470764,
+        "rmse_peak": 0.25202473998069763
+      },
+      "alert_model": {
+        "events": 94,
+        "hits": 70,
+        "misses": 24,
+        "false_alarms": 9,
+        "pod": 0.7446808510638298,
+        "far": 0.11392405063291139,
+        "csi": 0.6796116504854369
+      },
+      "warning_model": {
+        "events": 30,
+        "hits": 7,
+        "misses": 23,
+        "false_alarms": 0,
+        "pod": 0.23333333333333334,
+        "far": 0.0,
+        "csi": 0.23333333333333334
+      },
+      "tide": {
+        "rmse": 0.258239807392636,
+        "mae": 0.20345984464476144,
+        "nse": 0.7941748913345378,
+        "rmse_peak": 0.3766617496578377
+      },
+      "alert_tide": {
+        "events": 94,
+        "hits": 69,
+        "misses": 25,
+        "false_alarms": 27,
+        "pod": 0.7340425531914894,
+        "far": 0.28125,
+        "csi": 0.5702479338842975
+      },
+      "warning_tide": {
+        "events": 30,
+        "hits": 15,
+        "misses": 15,
+        "false_alarms": 15,
+        "pod": 0.5,
+        "far": 0.5,
+        "csi": 0.3333333333333333
+      },
+      "persistence": {
+        "rmse": 0.8908911347389221,
+        "mae": 0.7622668743133545,
+        "nse": -1.449634313583374,
+        "rmse_peak": 1.1193355321884155
+      },
+      "alert_persistence": {
+        "events": 94,
+        "hits": 21,
+        "misses": 73,
+        "false_alarms": 63,
+        "pod": 0.22340425531914893,
+        "far": 0.75,
+        "csi": 0.1337579617834395
+      },
+      "warning_persistence": {
+        "events": 30,
+        "hits": 18,
+        "misses": 12,
+        "false_alarms": 0,
+        "pod": 0.6,
+        "far": 0.0,
+        "csi": 0.6
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ import 'screens/stations_screen.dart';
 import 'services/location_service.dart';
 import 'services/notification_service.dart';
 import 'services/weather_service.dart';
+import 'services/prediction_service.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 
@@ -26,6 +27,7 @@ Future<void> main() async {
         notifications: notifications,
         location: LocationService(),
         weather: WeatherService(prefs),
+        predictions: PredictionService(prefs),
       ),
       child: const FloodSenseApp(),
     ),

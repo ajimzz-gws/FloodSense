@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../models/flood_level.dart';
@@ -9,11 +8,37 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/level_widgets.dart';
 
-class MapScreen extends StatelessWidget {
+class MapScreen extends StatefulWidget {
   const MapScreen({super.key, required this.onChosen});
   final VoidCallback onChosen;
 
-  static const _terengganu = LatLng(5.0, 103.0);
+  @override
+  State<MapScreen> createState() => _MapScreenState();
+}
+
+class _MapScreenState extends State<MapScreen> {
+  /// Zoom where a 5 km alert zone fills a good part of the screen.
+  static const _stationZoom = 11.0;
+
+  final _map = MapController();
+  bool _ready = false;
+  bool _legendOpen = false;
+  String? _centredOn;
+
+  VoidCallback get onChosen => widget.onChosen;
+
+  void _goToMyStation(AppState app) {
+    if (!_ready) return;
+    _map.move(app.myStation.location, _stationZoom);
+  }
+
+  void _showAll(AppState app) {
+    if (!_ready) return;
+    _map.fitCamera(CameraFit.bounds(
+      bounds: LatLngBounds.fromPoints([for (final st in app.stations) st.location]),
+      padding: const EdgeInsets.all(70),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,14 +46,23 @@ class MapScreen extends StatelessWidget {
     final s = app.s;
     final pos = app.position;
 
+    // Follow "my station" when it changes in another tab.
+    if (_centredOn != app.myStation.id) {
+      final first = _centredOn == null;
+      _centredOn = app.myStation.id;
+      if (!first) WidgetsBinding.instance.addPostFrameCallback((_) => _goToMyStation(app));
+    }
+
     return Scaffold(
       appBar: AppBar(title: Text(s.mapTitle)),
       body: Stack(children: [
         FlutterMap(
-          options: const MapOptions(
-            initialCenter: _terengganu,
-            initialZoom: 8,
-            interactionOptions: InteractionOptions(
+          mapController: _map,
+          options: MapOptions(
+            initialCenter: app.myStation.location,
+            initialZoom: _stationZoom,
+            onMapReady: () => _ready = true,
+            interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
           ),
@@ -49,6 +83,14 @@ class MapScreen extends StatelessWidget {
                 ),
             ]),
             MarkerLayer(markers: [
+              if (pos != null)
+                Marker(
+                  point: pos,
+                  width: 64,
+                  height: 64,
+                  child: Semantics(label: s.you, child: _UserPin(label: s.you)),
+                ),
+              // Stations drawn after "You" so a station pin stays tappable.
               for (final st in app.stations)
                 Marker(
                   point: st.location,
@@ -63,18 +105,30 @@ class MapScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (pos != null)
-                Marker(
-                  point: pos,
-                  width: 64,
-                  height: 64,
-                  child: Semantics(label: s.you, child: _UserPin(label: s.you)),
-                ),
             ]),
             const SimpleAttributionWidget(source: Text('OpenStreetMap contributors')),
           ],
         ),
-        Positioned(left: 12, top: 12, child: _Legend(app: app)),
+        Positioned(
+          left: 12,
+          top: 12,
+          child: _legendOpen
+              ? GestureDetector(onTap: () => setState(() => _legendOpen = false), child: _Legend(app: app))
+              : _MapButton(
+                  icon: Icons.info_outline_rounded,
+                  label: s.legend,
+                  onTap: () => setState(() => _legendOpen = true),
+                ),
+        ),
+        Positioned(
+          right: 12,
+          bottom: 40,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            _MapButton(icon: Icons.place_rounded, label: s.myStationMap, onTap: () => _goToMyStation(app)),
+            const SizedBox(height: 10),
+            _MapButton(icon: Icons.zoom_out_map_rounded, label: s.allStations, onTap: () => _showAll(app)),
+          ]),
+        ),
       ]),
     );
   }
@@ -97,7 +151,8 @@ class MapScreen extends StatelessWidget {
             const SizedBox(height: 12),
             Text(st.name, style: Theme.of(ctx).textTheme.headlineSmall),
             Text(
-              '${st.district} · ${st.river}${km != null ? ' · ${km.toStringAsFixed(1)} km' : ''}',
+              '${st.district} · ${st.river}'
+              '${km != null ? ' · ${km < 0.1 ? s.youAreHere : s.kmAway(km.toStringAsFixed(1))}' : ''}',
               style: Theme.of(ctx).textTheme.bodyLarge!.copyWith(color: AppTheme.inkSoft),
             ),
             if (st.isSample) ...[const SizedBox(height: 8), InfoTag(s.sampleData)],
@@ -116,6 +171,36 @@ class MapScreen extends StatelessWidget {
                 label: Text(s.setAsMyStation),
               ),
             ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Big, labelled map control (icon + word, 56 dp tall).
+class _MapButton extends StatelessWidget {
+  const _MapButton({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(28),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
+        onTap: onTap,
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 24, color: AppTheme.primary),
+            const SizedBox(width: 8),
+            Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.ink)),
           ]),
         ),
       ),
@@ -181,6 +266,12 @@ class _Legend extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(s.legend, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 24),
+            const Icon(Icons.close_rounded, size: 24, color: AppTheme.inkSoft),
+          ]),
+          const SizedBox(height: 4),
           for (final l in FloodLevel.values)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),

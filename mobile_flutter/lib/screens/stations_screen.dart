@@ -60,7 +60,7 @@ class StationsScreen extends StatelessWidget {
                               const SizedBox(height: 10),
                               Text(st.name, style: text.titleLarge),
                               Text(
-                                '${st.district} · ${st.river}${km != null ? ' · ${km.toStringAsFixed(1)} km' : ''}',
+                                '${st.district} · ${st.river}',
                                 style: text.bodyMedium!.copyWith(color: AppTheme.inkSoft),
                               ),
                               const SizedBox(height: 8),
@@ -80,7 +80,12 @@ class StationsScreen extends StatelessWidget {
                                               color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
                                     ]),
                                   ),
+                                if (km != null)
+                                  InfoTag(km < 0.1 ? s.youAreHere : s.kmAway(km.toStringAsFixed(1)),
+                                      icon: km < 0.1 ? Icons.my_location_rounded : Icons.place_outlined),
                                 if (st.isSample) InfoTag(s.sampleData),
+                                if (st.hasLiveReading && !st.isDemoValue)
+                                  InfoTag(s.liveData, icon: Icons.sensors_rounded),
                                 if (st.isDemoValue) InfoTag(s.demoValue, icon: Icons.tune_rounded),
                               ]),
                             ]),

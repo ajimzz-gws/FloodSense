@@ -9,6 +9,11 @@ Thumbs.db
 pipeline/data/raw/
 pipeline/data/csv/
 
+# --- LSTM model: keep code + trained artifacts, never secrets or run output ---
+model/.env
+model/output/
+mobile_flutter/env.json
+
 # --- Demo video project and media (kept local; video is linked from README) ---
 demo-video/
 

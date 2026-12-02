@@ -13,6 +13,13 @@ class LevelStyle {
   final Color foreground;
   final IconData icon;
 
+  /// Colour for thin outlines and lines on white. Alert yellow is too faint
+  /// as a line (about 1.5:1 on white), so it gets a dark gold instead.
+  Color get outline => background == const Color(0xFFFDD835) ? const Color(0xFFB08D00) : background;
+
+  /// Light fill for tiles and highlighted rows.
+  Color get tint => background.withValues(alpha: 0.16);
+
   static LevelStyle of(FloodLevel l) => switch (l) {
         FloodLevel.normal => const LevelStyle(
             Color(0xFF1565C0), Colors.white, Icons.check_circle_rounded),

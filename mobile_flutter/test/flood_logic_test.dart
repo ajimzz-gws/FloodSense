@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Drawbridge thresholds (0670341WL)', () {
-    final st = buildStations().first;
+    final st = buildStations().firstWhere((s) => s.id == '0670341WL');
 
     test('real reading -0.30 m is Normal', () {
       expect(st.id, '0670341WL');

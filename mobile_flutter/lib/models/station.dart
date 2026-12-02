@@ -21,6 +21,7 @@ class Station {
     required this.metLocationId,
     this.zoneRadiusKm = 5.0,
     this.isSample = false,
+    this.liveForecast = false,
   })  : currentLevel = realLevel,
         updatedAt = realReadingTime;
 
@@ -38,8 +39,9 @@ class Station {
   final double dangerLevel;
 
   /// The reading taken from the data source (kept so the demo can reset).
-  final double realLevel;
-  final DateTime realReadingTime;
+  /// Updated from the live forecast for live stations, so not final.
+  double realLevel;
+  DateTime realReadingTime;
 
   /// MET Malaysia forecast location (district ID, e.g. "Ds048").
   final String metLocationId;
@@ -49,6 +51,25 @@ class Station {
 
   /// True for made-up stations that only exist to fill the demo.
   final bool isSample;
+
+  /// True when the FloodSense laptop publishes live readings and an LSTM
+  /// forecast for this station (via Supabase).
+  final bool liveForecast;
+
+  /// Set once a live reading has actually arrived.
+  bool hasLiveReading = false;
+
+  /// Apply a new live reading. A demo value set by hand is kept until reset.
+  void applyLiveReading(double metres, DateTime at) {
+    final wasDemo = isDemoValue;
+    realLevel = metres;
+    realReadingTime = at;
+    hasLiveReading = true;
+    if (!wasDemo) {
+      currentLevel = metres;
+      updatedAt = at;
+    }
+  }
 
   /// Current water level in metres. Changed by the demo controls.
   double currentLevel;
@@ -74,6 +95,12 @@ class Station {
         FloodLevel.warning => warningLevel,
         FloodLevel.danger => dangerLevel,
       };
+
+  /// Level the demo "Normal" button jumps to: the real reading if it is
+  /// Normal, otherwise the station's usual (normal) level. A live station
+  /// that is really at Alert must still be able to demo Normal.
+  double get demoNormalLevel =>
+      classify(realLevel) == FloodLevel.normal ? realLevel : normalLevel;
 
   void resetToReal() {
     currentLevel = realLevel;

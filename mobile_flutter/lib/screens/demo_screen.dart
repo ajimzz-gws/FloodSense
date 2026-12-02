@@ -97,7 +97,7 @@ class _DemoScreenState extends State<DemoScreen> {
                 _LevelButton(
                   level: l,
                   label: s.levelName(l),
-                  value: l == FloodLevel.normal ? fmtMetres(st.realLevel) : '≥ ${fmtMetres(st.thresholdFor(l))}',
+                  value: l == FloodLevel.normal ? fmtMetres(st.demoNormalLevel) : '≥ ${fmtMetres(st.thresholdFor(l))}',
                   active: st.level == l,
                   onTap: running ? null : () => app.jumpTo(st.id, l),
                 ),
