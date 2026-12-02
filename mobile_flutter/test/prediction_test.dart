@@ -61,4 +61,32 @@ void main() {
     st.applyLiveReading(0.32, DateTime(2026, 12, 2, 19)); // live = Normal
     expect(st.demoNormalLevel, 0.32, reason: 'use the real reading when it is Normal');
   });
+
+  test('parses a published station reading (Drawbridge)', () {
+    final r = Reading.fromJson({
+      'station_id': '_TKTG0097',
+      'station_name': 'Sg. Terengganu di Drawbridge (F1)',
+      'observed_at': '2026-12-03T03:00:00+08:00',
+      'level_m': 1.17,
+      'stage': 'normal',
+      'thresholds': {'normal': 0.3, 'alert': 1.4, 'warning': 1.6, 'danger': 1.8},
+      'recent': [],
+    });
+    expect(r.stationId, '_TKTG0097');
+    expect(r.level, 1.17);
+    expect(myt(r.observedAt), DateTime(2026, 12, 3, 3, 0));
+  });
+
+  test('Bukit Tumbuh and Drawbridge are live; sample stations are demo-only', () {
+    final all = buildStations();
+    final live = all.where((s) => s.live).map((s) => s.id).toList();
+    expect(live, ['_TKTG0002', '_TKTG0097']);
+    expect(all.where((s) => s.liveForecast).map((s) => s.id), ['_TKTG0002']);
+    for (final s in all.where((s) => s.isSample)) {
+      expect(s.live, isFalse, reason: s.id);
+    }
+    for (final s in all) {
+      expect(s.shortName.length, lessThan(16), reason: 'short enough for a notification title');
+    }
+  });
 }

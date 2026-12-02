@@ -74,3 +74,19 @@ DateTime myt(DateTime utc) {
   final d = utc.toUtc().add(const Duration(hours: 8));
   return DateTime(d.year, d.month, d.day, d.hour, d.minute);
 }
+
+/// The newest reading of a live station (a Supabase `station_readings` row,
+/// upserted hourly by the FloodSense laptop from JPS).
+class Reading {
+  Reading({required this.stationId, required this.observedAt, required this.level});
+
+  final String stationId;
+  final DateTime observedAt; // UTC
+  final double level;
+
+  factory Reading.fromJson(Map<String, dynamic> j) => Reading(
+        stationId: j['station_id'] as String,
+        observedAt: DateTime.parse(j['observed_at'] as String).toUtc(),
+        level: (j['level_m'] as num).toDouble(),
+      );
+}

@@ -40,6 +40,10 @@ class _AlertScreenState extends State<AlertScreen> {
             Semantics(
               liveRegion: true,
               child: Column(children: [
+                if (e.demo) ...[
+                  DemoTagChip(label: s.demoBanner),
+                  const SizedBox(height: 12),
+                ],
                 Icon(style.icon, size: 120, color: fg),
                 const SizedBox(height: 8),
                 Text(

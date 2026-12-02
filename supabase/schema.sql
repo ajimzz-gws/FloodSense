@@ -37,6 +37,27 @@ create policy "Public can read predictions"
   to anon, authenticated
   using (true);
 
+-- Latest reading per live station (Bukit Tumbuh, Drawbridge). The laptop
+-- upserts one row per station each hour, so this table stays tiny.
+create table if not exists public.station_readings (
+  station_id   text        primary key,         -- JPS id, e.g. _TKTG0097
+  station_name text        not null,
+  observed_at  timestamptz not null,            -- time of the newest 5-min reading
+  level_m      real        not null,
+  stage        text        not null,            -- normal/alert/warning/danger
+  thresholds   jsonb       not null,            -- the station's own JPS thresholds
+  recent       jsonb       not null,            -- [{time, level_m}] hourly, last 24 h
+  updated_at   timestamptz not null default now()
+);
+
+alter table public.station_readings enable row level security;
+
+drop policy if exists "Public can read station readings" on public.station_readings;
+create policy "Public can read station readings"
+  on public.station_readings for select
+  to anon, authenticated
+  using (true);
+
 -- Optional housekeeping: keep 30 days of history (run manually, or schedule
 -- with pg_cron if you enable it).
 -- delete from public.predictions where issued_at < now() - interval '30 days';

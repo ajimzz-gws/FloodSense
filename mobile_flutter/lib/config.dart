@@ -2,7 +2,7 @@
 /// (copy env.example.json to env.json; env.json is git-ignored).
 ///
 /// Only the Supabase *anon* (public) key belongs here. It can only read
-/// predictions: row level security blocks every write. The secret
+/// predictions and readings: row level security blocks every write. The secret
 /// service_role key stays on the forecasting laptop (model/.env).
 class AppConfig {
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -12,7 +12,11 @@ class AppConfig {
   /// It must return the same JSON as the Supabase REST API (a list of rows).
   static const forecastUrlOverride = String.fromEnvironment('FORECAST_URL');
 
+  /// Testing only: read station readings from this URL instead of Supabase.
+  static const readingsUrlOverride = String.fromEnvironment('READINGS_URL');
+
   static bool get forecastConfigured =>
       forecastUrlOverride.isNotEmpty ||
+      readingsUrlOverride.isNotEmpty ||
       (supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty);
 }

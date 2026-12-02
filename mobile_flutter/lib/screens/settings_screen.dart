@@ -99,21 +99,25 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _Card(
-            icon: Icons.tune_rounded,
+            icon: Icons.science_rounded,
             title: s.demoMode,
+            trailing: Switch(value: app.demoMode, onChanged: app.setDemoMode),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(s.demoModeHint, style: text.bodyMedium),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => DemoScreen(initialStationId: app.myStation.id)),
+              if (app.demoMode) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: AppTheme.demo),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => DemoScreen(initialStationId: app.myStation.id)),
+                    ),
+                    icon: const Icon(Icons.tune_rounded),
+                    label: Text(s.demoTitle),
                   ),
-                  icon: const Icon(Icons.play_circle_rounded),
-                  label: Text(s.demoTitle),
                 ),
-              ),
+              ],
             ]),
           ),
           const SizedBox(height: 16),

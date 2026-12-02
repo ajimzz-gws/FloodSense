@@ -66,6 +66,32 @@ class InfoTag extends StatelessWidget {
   }
 }
 
+/// "DEMO" label for anything made up by Demo mode (same purple as the bar).
+class DemoTagChip extends StatelessWidget {
+  const DemoTagChip({super.key, required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppTheme.demo,
+        border: Border.all(color: Colors.white, width: 2),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.science_rounded, size: 22, color: Colors.white),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(label,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+        ),
+      ]),
+    );
+  }
+}
+
 /// Horizontal bar coloured by the four ranges, with a marker for "now".
 class LevelGauge extends StatelessWidget {
   const LevelGauge({super.key, required this.station, required this.s});

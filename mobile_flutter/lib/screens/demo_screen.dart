@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/flood_level.dart';
+import '../models/station.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/level_widgets.dart';
@@ -144,6 +147,10 @@ class _DemoScreenState extends State<DemoScreen> {
           ),
           const SizedBox(height: 12),
 
+          // Alert while the app is in the background
+          _TestAlertCard(station: st),
+          const SizedBox(height: 12),
+
           // Pretend location
           Card(
             child: SwitchListTile(
@@ -217,6 +224,71 @@ class _LevelButton extends StatelessWidget {
             ]),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Sets the station to Danger after a 10 s countdown, so the presenter can
+/// leave the app and show the real notification arriving.
+class _TestAlertCard extends StatefulWidget {
+  const _TestAlertCard({required this.station});
+  final Station station;
+
+  @override
+  State<_TestAlertCard> createState() => _TestAlertCardState();
+}
+
+class _TestAlertCardState extends State<_TestAlertCard> {
+  Timer? _tick;
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final s = app.s;
+    final due = app.testAlertDue;
+    if (due != null) {
+      _tick ??= Timer.periodic(const Duration(milliseconds: 250), (_) => setState(() {}));
+    } else {
+      _tick?.cancel();
+      _tick = null;
+    }
+    final left = due == null ? 0 : (due.difference(DateTime.now()).inMilliseconds / 1000).ceil().clamp(0, 99);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(s.testAlert, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(s.testAlertHint, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 10),
+          if (due != null)
+            Semantics(
+              liveRegion: true,
+              child: NoteBox(
+                icon: Icons.timer_rounded,
+                color: const Color(0xFFEDE7F6),
+                text: s.testAlertCountdown(left),
+              ),
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AppTheme.demo),
+                onPressed: () => app.scheduleTestAlert(widget.station.id, FloodLevel.danger),
+                icon: const Icon(Icons.notifications_active_rounded, size: 28),
+                label: Text(s.testAlert),
+              ),
+            ),
+        ]),
       ),
     );
   }

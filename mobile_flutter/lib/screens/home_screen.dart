@@ -139,7 +139,7 @@ class _StatusCard extends StatelessWidget {
     final String when;
     if (st.isDemoValue) {
       when = s.demoValueNote;
-    } else if (st.liveForecast && st.hasLiveReading) {
+    } else if (st.hasLiveReading) {
       final t = st.updatedAt; // Malaysian time
       final today = myt(DateTime.now().toUtc()); // not the phone's own zone
       final sameDay = t.year == today.year && t.month == today.month && t.day == today.day;
@@ -178,7 +178,7 @@ class _StatusCard extends StatelessWidget {
             Row(children: [
               Icon(st.isDemoValue
                       ? Icons.tune_rounded
-                      : (st.liveForecast && st.hasLiveReading ? Icons.sensors_rounded : Icons.schedule_rounded),
+                      : (st.hasLiveReading ? Icons.sensors_rounded : Icons.schedule_rounded),
                   size: 18, color: fg),
               const SizedBox(width: 6),
               Text(when, style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w700)),

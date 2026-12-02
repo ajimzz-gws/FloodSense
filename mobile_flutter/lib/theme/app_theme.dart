@@ -42,6 +42,9 @@ class AppTheme {
   static const surface = Color(0xFFF4F7FA);
   static const primary = Color(0xFF0D47A1);
 
+  /// Demo mode: a colour no flood stage uses, so it is never mistaken for one.
+  static const demo = Color(0xFF4A148C);
+
   static ThemeData build() {
     final scheme = ColorScheme.fromSeed(
       seedColor: primary,

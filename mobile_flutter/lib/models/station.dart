@@ -8,6 +8,7 @@ class Station {
   Station({
     required this.id,
     required this.name,
+    required this.shortName,
     required this.district,
     required this.river,
     required this.basin,
@@ -21,12 +22,17 @@ class Station {
     required this.metLocationId,
     this.zoneRadiusKm = 5.0,
     this.isSample = false,
+    this.live = false,
     this.liveForecast = false,
   })  : currentLevel = realLevel,
         updatedAt = realReadingTime;
 
   final String id;
   final String name;
+
+  /// The place name people know (e.g. "Bukit Tumbuh"), for notifications
+  /// and other tight spaces.
+  final String shortName;
   final String district;
   final String river;
   final String basin;
@@ -52,8 +58,11 @@ class Station {
   /// True for made-up stations that only exist to fill the demo.
   final bool isSample;
 
-  /// True when the FloodSense laptop publishes live readings and an LSTM
-  /// forecast for this station (via Supabase).
+  /// True when the FloodSense laptop publishes this station's latest JPS
+  /// reading (Supabase `station_readings`).
+  final bool live;
+
+  /// True when the laptop also publishes a 12 h LSTM forecast (`predictions`).
   final bool liveForecast;
 
   /// Set once a live reading has actually arrived.

@@ -183,8 +183,11 @@ class S {
       'Terima amaran untuk stesen pilihan anda walaupun anda jauh (contohnya, kawasan keluarga anda).');
   String get demoMode => _t('Demo mode', 'Mod demo');
   String get demoModeHint => _t(
-      'Change water levels by hand to show how alerts work.',
-      'Ubah paras air secara manual untuk menunjukkan cara amaran berfungsi.');
+      'Shows sample stations and lets you change water levels by hand, to show how alerts work.',
+      'Memaparkan stesen contoh dan membolehkan anda mengubah paras air, untuk menunjukkan cara amaran berfungsi.');
+  String get demoTag => _t('[DEMO]', '[DEMO]');
+  String get demoBanner => _t('DEMO MODE · not real data', 'MOD DEMO · bukan data sebenar');
+  String get demoTurnOff => _t('Turn off', 'Matikan');
   String get permissionDenied => _t(
       'Location permission was refused. Allow it in your phone settings.',
       'Kebenaran lokasi ditolak. Benarkan dalam tetapan telefon anda.');
@@ -204,6 +207,13 @@ class S {
   String get pretendHereHint => _t(
       'Puts you inside the station\'s alert zone without moving.',
       'Meletakkan anda dalam zon amaran stesen tanpa bergerak.');
+  String get testAlert => _t('Test alert outside the app', 'Uji amaran di luar aplikasi');
+  String get testAlertHint => _t(
+      'Sets this station to Danger after 10 seconds. Leave the app (or lock the phone) to see the alert arrive like a real one.',
+      'Menetapkan stesen ini ke Bahaya selepas 10 saat. Keluar dari aplikasi (atau kunci telefon) untuk melihat amaran tiba seperti yang sebenar.');
+  String testAlertCountdown(int seconds) => _t(
+      'Leave the app now. Alert in $seconds s.',
+      'Keluar dari aplikasi sekarang. Amaran dalam $seconds saat.');
   String get resetAll => _t('Reset all to real data', 'Set semula ke data sebenar');
   String get realReading => _t('Real reading', 'Bacaan sebenar');
 

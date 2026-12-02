@@ -4,11 +4,11 @@ import 'package:floodsense/services/alert_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('Drawbridge thresholds (0670341WL)', () {
-    final st = buildStations().firstWhere((s) => s.id == '0670341WL');
+  group('Drawbridge thresholds (JPS 0670341WL)', () {
+    final st = buildStations().firstWhere((s) => s.id == '_TKTG0097');
 
     test('real reading -0.30 m is Normal', () {
-      expect(st.id, '0670341WL');
+      expect(st.id, '_TKTG0097');
       expect(st.level, FloodLevel.normal);
     });
 

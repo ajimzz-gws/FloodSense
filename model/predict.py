@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Hourly live forecast for Bukit Tumbuh. The model runs here, on this laptop;
-only the predicted numbers leave it.
+Hourly live forecast for Bukit Tumbuh, plus the latest readings for the
+app's live stations. The model runs here, on this laptop; only the numbers
+leave it.
 
     cd model
     python predict.py                 # fetch live data, predict, publish
@@ -9,8 +10,10 @@ only the predicted numbers leave it.
     python predict.py --no-publish    # predict and save locally only
 
 Steps
-  1. Fetch the last 7 days from JPS (5 requests, 2-3 s apart, one at a time)
+  1. Fetch the last 7 days from JPS (6 requests, 2-3 s apart, one at a time)
      and Open-Meteo marine (recent + 3-day forecast tide).
+     Publish the latest reading of Bukit Tumbuh and Drawbridge
+     (table station_readings), even if the forecast below fails.
   2. Clean them with the SAME QC and hourly aggregation as training.
   3. Build features with features.build_features (same code as training).
   4. Predict levels for the next 12 hours.
@@ -52,6 +55,14 @@ LIVE_SERIES = [
     ("5331010_", "rf"),
 ]
 LIVE_STATIONS = list(dict.fromkeys(st for st, _ in LIVE_SERIES))
+
+# Stations whose latest reading is published for the app (table
+# station_readings). Bukit Tumbuh's level is already fetched for the model;
+# Drawbridge adds one JPS request per run (6 in total).
+READING_STATIONS = ["_TKTG0002", "_TKTG0097"]
+FETCH_SERIES = list(dict.fromkeys(LIVE_SERIES + [(st, "wl") for st in READING_STATIONS]))
+FETCH_STATIONS = list(dict.fromkeys(st for st, _ in FETCH_SERIES))
+STAGES = ("normal", "alert", "warning", "danger")
 LIVE_DAYS = 7            # 48 h lookback + 72 h rain window + slack
 MAX_DATA_AGE_H = 3       # refuse to forecast from older observations...
 # ...measured from the END of the last hour: hourly values are labelled at the
@@ -161,6 +172,48 @@ def forecast(hourly: pd.DataFrame, now: datetime) -> dict:
     }
 
 
+def stage_for(metres: float, thresholds: dict) -> str:
+    """JPS stage for a level, given that station's thresholds."""
+    for stage in ("danger", "warning", "alert"):
+        if metres >= thresholds[stage]:
+            return stage
+    return "normal"
+
+
+def latest_reading(station: str) -> dict | None:
+    """Newest QC'd 5-minute water level from the live fetch, with the
+    station's own JPS thresholds (from the response's `info`)."""
+    path = C.cache_path(station, "wl", "live")
+    df = C.to_frame(station, "wl", live=True)
+    if not path.exists() or df is None or "clean" not in df:
+        return None
+    info = json.loads(path.read_text(encoding="utf-8")).get("info") or {}
+    try:
+        thresholds = {k: float(info[k]) for k in STAGES}
+    except (KeyError, TypeError, ValueError):
+        if station != F.STATION_ID:
+            return None
+        thresholds = dict(F.THRESHOLDS)
+    series, _ = C.qc_water_level(df["clean"])
+    series = series.dropna()
+    if series.empty:
+        return None
+    t, level = series.index[-1], float(series.iloc[-1])
+    hourly = C.to_hourly(series, "wl").dropna()
+    recent = hourly[hourly.index > t - pd.Timedelta(hours=24)]
+    return {
+        "station_id": station,
+        "station_name": info.get("name") or C.STATIONS[station]["name"],
+        "observed_at": _tz(t.isoformat()),
+        "level_m": round(level, 3),
+        "stage": stage_for(level, thresholds),
+        "thresholds": thresholds,
+        "recent": [{"time": _tz(ts.isoformat()), "level_m": round(float(v), 3)}
+                   for ts, v in recent.items()],
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+
+
 def save_local(result: dict) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     F.save_json(OUT / "latest.json", result)
@@ -212,21 +265,34 @@ def to_row(result: dict) -> dict:
     }
 
 
-def publish(result: dict, env: dict) -> str:
+def _post(env: dict, path: str, body, prefer: str) -> str:
     url, key = env.get("SUPABASE_URL"), env.get("SUPABASE_SERVICE_ROLE_KEY")
     if not url or not key:
         return "skipped (no SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY in model/.env)"
     import requests
-    row = to_row(result)
     r = requests.post(
-        supabase_base(url) + "/rest/v1/predictions",
+        supabase_base(url) + "/rest/v1/" + path,
         headers={"apikey": key, "Authorization": f"Bearer {key}",
-                 "Content-Type": "application/json", "Prefer": "return=minimal"},
-        json=row, timeout=30,
+                 "Content-Type": "application/json", "Prefer": prefer},
+        json=body, timeout=30,
     )
+    if r.status_code == 404 and "PGRST205" in r.text:
+        return f"FAILED: table missing - run supabase/schema.sql ({path.split('?')[0]})"
     if r.status_code >= 300:
         return f"FAILED HTTP {r.status_code}: {r.text[:200]}"
     return "published"
+
+
+def publish(result: dict, env: dict) -> str:
+    return _post(env, "predictions", to_row(result), "return=minimal")
+
+
+def publish_readings(readings: list[dict], env: dict) -> str:
+    """Upsert one row per station (the table keeps only the latest)."""
+    if not readings:
+        return "skipped (no readings)"
+    return _post(env, "station_readings?on_conflict=station_id", readings,
+                 "resolution=merge-duplicates,return=minimal")
 
 
 def main():
@@ -236,7 +302,16 @@ def main():
     args = ap.parse_args()
 
     if not args.no_fetch:
-        C.collect_live(LIVE_STATIONS, LIVE_DAYS, series=set(LIVE_SERIES), weather=False)
+        C.collect_live(FETCH_STATIONS, LIVE_DAYS, series=set(FETCH_SERIES), weather=False)
+    env = load_env(HERE / ".env")
+
+    # Latest readings first: they are published even if the forecast fails.
+    readings = [r for r in map(latest_reading, READING_STATIONS) if r]
+    F.save_json(OUT / "readings.json", readings)
+    for r in readings:
+        print(f"{r['station_name']}: {r['level_m']:.2f} m ({r['stage']}) at {r['observed_at'][11:16]}")
+    print("supabase readings:", "skipped (--no-publish)" if args.no_publish
+          else publish_readings(readings, env))
 
     now = datetime.now(C.MYT).replace(tzinfo=None)
     result = forecast(live_hourly(), now)
@@ -253,7 +328,7 @@ def main():
     print(f"peak {result['peak_level_m']:.2f} m ({result['peak_stage']}) at {result['peak_time'][11:16]}")
     print("saved:", OUT / "latest.json")
     print("supabase:", "skipped (--no-publish)" if args.no_publish
-          else publish(result, load_env(HERE / ".env")))
+          else publish(result, env))
 
 
 if __name__ == "__main__":

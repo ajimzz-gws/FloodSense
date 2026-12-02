@@ -25,9 +25,10 @@ committed to git; `data/raw/` and `data/csv/` are ignored (regenerate them).
 
 ## Repository layout
 
-- `mobile_flutter/`: Flutter app (Android). Bukit Tumbuh is live (reading +
-  12 h LSTM forecast from Supabase); other stations are hardcoded. The MET
-  Malaysia weather forecast is live. See `mobile_flutter/README.md`.
+- `mobile_flutter/`: Flutter app (Android). Bukit Tumbuh (reading + 12 h LSTM
+  forecast) and Drawbridge (reading) are live from Supabase; three sample
+  stations exist only in Demo mode. The MET Malaysia weather forecast is live.
+  See `mobile_flutter/README.md`.
 - `pipeline/`: data collection for the LSTM (this file's main subject).
 - `model/`: LSTM training (`train.py`) and the hourly live forecast (`predict.py`).
   The model runs only on the forecasting laptop; it publishes the predicted numbers
@@ -160,9 +161,12 @@ treat the station notes as a first guess.
   0.220 / 0.258 and persistence 0.696 / 0.891. **Weak at warning peaks:** POD
   0.12 (6 h) / 0.23 (12 h). Do not claim reliable warning-level forecasts.
 - Live: `predict.py` fetches only the 5 JPS series the model uses (`LIVE_SERIES`:
-  Bukit Tumbuh WL + 4 rain gauges; 7 days, one request each, polite
-  delay) + Open-Meteo marine forecast, applies the same QC and features as
-  training, and refuses to forecast if the last reading is > 3 h old (counted
+  Bukit Tumbuh WL + 4 rain gauges) plus Drawbridge WL for the app
+  (`READING_STATIONS`): 6 requests, 7 days each, polite delay; plus the
+  Open-Meteo marine forecast. It first upserts the newest QC'd 5-min reading
+  of each reading station to `station_readings` (with that station's own JPS
+  thresholds from the response's `info`), then forecasts with the same QC and
+  features as training, refusing if the last reading is > 3 h old (counted
   from the end of its hour: `MAX_DATA_AGE_H` + `HOUR_LABEL_SLACK_H`).
 
 ## App conventions (`mobile_flutter/`)
@@ -172,7 +176,17 @@ treat the station notes as a first guess.
   the JPS stage names (Normal / Waspada / Amaran / Bahaya).
 - Home order: status card (level, "as of" time, what to do) -> am-I-affected
   line -> LSTM forecast -> MET weather -> river levels (table folded).
-  Refresh is pull-down; Demo mode lives in Settings only.
+  Refresh is pull-down.
+- Demo mode is a switch in Settings, off at every app start (not saved). Only
+  when it is on: the sample stations appear, levels can be changed by hand, a
+  purple "DEMO MODE" bar shows on every tab, and alerts are tagged [DEMO].
+  Turning it off resets every level to real data. Real mode shows real data only.
+- Notifications: title is just stage + `Station.shortName` (the banner shows
+  ~18 characters); the advice comes first in the body. A coloured stage icon
+  (`res/drawable-nodpi/ic_level_*.png`, kept by `res/raw/keep.xml`) carries the
+  colour, because Android ignores the colour on ordinary notifications. Danger
+  repeats its sound (FLAG_INSISTENT) until the user taps it or presses
+  "I understand" in the app.
 - Alerts: once per rise, for users inside a station's 5 km zone (or "my station"
   if that setting is on). The memory is persisted (`alerted_<id>` in prefs), and
   live stations are not judged until their first live reading arrives.
@@ -189,8 +203,9 @@ treat the station notes as a first guess.
 - **Supabase URL** may be given with or without `/rest/v1/`; the code accepts both.
 - **Run the app:** `flutter run --release --dart-define-from-file=env.json`.
   Test without Supabase: `--dart-define=FORECAST_URL=http://10.0.2.2:8765/predictions.json`
-  and serve a JSON list of rows (built with `predict.to_row()`) via
-  `python -m http.server 8765`.
+  and/or `--dart-define=READINGS_URL=http://10.0.2.2:8765/readings.json`, and
+  serve JSON lists of rows via `python -m http.server 8765` (`predict.to_row()`
+  for forecasts; `model/output/readings.json` is already a readings list).
 - **Emulator** `Medium_Phone` needs 4 GB RAM; if it hangs, cold boot with
   `emulator -avd Medium_Phone -no-snapshot-load`.
 - **Verifying changes:** `flutter analyze` + `flutter test`; for model or pipeline

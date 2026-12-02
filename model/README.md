@@ -4,9 +4,12 @@ The model runs **on the forecasting laptop**. Every hour the laptop fetches the 
 runs the LSTM and publishes **only the predicted numbers** to Supabase. The app reads them from there.
 
 ```
-JPS gauges + Open-Meteo tide ──► laptop: predict.py (LSTM) ──► Supabase `predictions` ──► Flutter app
-           (5 + 1 requests/h)        model never leaves here      (numbers only)          (anon read-only key)
+JPS gauges + Open-Meteo tide ──► laptop: predict.py (LSTM) ──► Supabase `predictions`      ──► Flutter app
+           (6 + 1 requests/h)        model never leaves here      + `station_readings`         (anon read-only key)
 ```
+
+Each run also publishes the latest reading of Bukit Tumbuh and Drawbridge to `station_readings`
+(one row per station, overwritten every hour), even when the forecast itself fails.
 
 ## Files
 
@@ -19,7 +22,7 @@ JPS gauges + Open-Meteo tide ──► laptop: predict.py (LSTM) ──► Supab
 | `artifacts/` | Trained model (`flood_lstm.pt`), `config.json` (scaler, features, metrics), `report.md`, `test_forecast.png` |
 | `run_hourly.ps1` / `register_task.ps1` | Run `predict.py` every hour with Windows Task Scheduler |
 | `.env.example` | Template for the Supabase keys (copy to `.env`, which is git-ignored) |
-| `output/` | `latest.json`, `history.csv` and `predict.log` from live runs (git-ignored) |
+| `output/` | `latest.json`, `readings.json`, `history.csv` and `predict.log` from live runs (git-ignored) |
 
 ## Setup
 
@@ -34,12 +37,14 @@ python predict.py --no-publish          # one live forecast, saved to output/lat
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. **SQL Editor → New query**: paste `../supabase/schema.sql` and run it. This creates the
-   `predictions` table, with public **read-only** access.
+   `predictions` and `station_readings` tables, with public **read-only** access. It is safe to run
+   again on an existing project: it only adds what is missing.
 3. **Project Settings → API**: copy the Project URL and the keys.
    - Laptop: copy `.env.example` to `.env`, then fill in `SUPABASE_URL` and the **service_role** key.
      Keep this key on the laptop: never share or commit it.
    - App: copy `mobile_flutter/env.example.json` to `env.json`, then fill in the URL and the **anon** key.
-4. Run `python predict.py`. It should finish with `supabase: published`.
+4. Run `python predict.py`. It should print `supabase readings: published` and finish with
+   `supabase: published`.
 5. Turn on the hourly runs:
    ```powershell
    powershell -ExecutionPolicy Bypass -File register_task.ps1

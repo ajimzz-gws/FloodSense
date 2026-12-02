@@ -1,16 +1,18 @@
 # FloodSense (Flutter prototype)
 
-Flood alert app for Terengganu river stations. **Prototype:** Bukit Tumbuh is live. The other
-stations use hardcoded readings, and the app does not use the FastAPI backend.
+Flood alert app for Terengganu river stations. **Prototype:** Bukit Tumbuh and Drawbridge are live.
+Three sample stations appear only in Demo mode, and the app does not use the FastAPI backend.
 
 **Live data:** the weather forecast comes from MET Malaysia via the government open data API,
 so it needs internet. If the request fails, the app shows the last forecast it saved.
 
-**Live LSTM forecast:** Bukit Tumbuh's reading and 12 h forecast come from Supabase. The forecasting
-laptop publishes them (see `../model/README.md`). Copy `env.example.json` to `env.json`, fill in the
+**Live readings and LSTM forecast:** Bukit Tumbuh's and Drawbridge's latest readings
+(`station_readings`) and Bukit Tumbuh's 12 h forecast (`predictions`) come from Supabase. The
+forecasting laptop publishes them every hour (see `../model/README.md`). Copy `env.example.json` to `env.json`, fill in the
 Supabase URL and the **anon** key (read-only, safe in an app), and pass it at build time. `env.json`
 is git-ignored. For a local test without Supabase,
-`--dart-define=FORECAST_URL=http://10.0.2.2:8765/predictions.json` reads a JSON file instead.
+`--dart-define=FORECAST_URL=http://10.0.2.2:8765/predictions.json` and
+`--dart-define=READINGS_URL=http://10.0.2.2:8765/readings.json` read JSON files instead.
 
 ## Run
 
@@ -25,15 +27,19 @@ low-memory killer may close the app.
 
 ## Demo script
 
-1. **Home** shows Sg. Terengganu di Drawbridge (F1), 0670341WL: **Normal, −0.30 m**
-   (InfoBanjir reading, 24/11/2026 14:00).
-2. Tap **Demo mode** (top right), then tap **Alert / Warning / Danger**, or press **Play rising flood**.
-3. Each time the level moves *up* a stage, users in the impact zone get a full-screen alert and a
-   phone notification. Turn on **Pretend I am at this station** if the phone is far away.
-   In the emulator you can also set the GPS: `adb emu geo fix 103.1500 5.3300` (about 1 km from the station).
-4. **Settings:** English / Bahasa Melayu, three text sizes, location tracking.
+1. **Home** shows your station's live reading (Bukit Tumbuh by default) and its 12 h forecast.
+2. **Settings → Demo mode** (switch). A purple *DEMO MODE · not real data* bar appears on every
+   tab, and the sample stations appear. Tap **Demo controls**.
+3. Tap **Alert / Warning / Danger**, or press **Play rising flood**. Each time the level moves *up*
+   a stage, users in the impact zone get a full-screen alert and a phone notification. Turn on
+   **Pretend I am at this station** if the phone is far away. In the emulator you can also set the
+   GPS: `adb emu geo fix 103.1000 5.3100` (at Bukit Tumbuh).
+4. **Test alert outside the app:** tap it, then leave the app or lock the phone. After 10 s the
+   station goes to Danger and the real notification arrives (Danger keeps sounding until tapped).
+5. Switch Demo mode off (or tap **Turn off** on the bar): every level goes back to real data.
+6. **Settings:** English / Bahasa Melayu, three text sizes, location tracking.
 
-## Thresholds (0670341WL)
+## Thresholds: Drawbridge (JPS `_TKTG0097`, station no. 0670341WL)
 
 | Level | Range | Colour |
 |---|---|---|
@@ -42,7 +48,8 @@ low-memory killer may close the app.
 | Warning (Amaran) | ≥ 1.60 m | orange |
 | Danger (Bahaya) | ≥ 1.80 m | red |
 
-The other three stations (Besut, Dungun, Kemaman) are **sample data**, marked as such in the app.
+Bukit Tumbuh (`_TKTG0002`): Alert 1.60 m, Warning 2.00 m, Danger 2.50 m (usual level 0.50 m).
+The other three stations (Besut, Dungun, Kemaman) are **sample data**, shown only in Demo mode.
 
 ## Code map
 

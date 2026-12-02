@@ -18,10 +18,13 @@ import '../theme/app_theme.dart';
 
 /// An alert the UI should show full-screen.
 class AlertEvent {
-  AlertEvent(this.station, this.level, this.metres);
+  AlertEvent(this.station, this.level, this.metres, {this.demo = false});
   final Station station;
   final FloodLevel level;
   final double metres;
+
+  /// Raised by Demo mode, not by real data.
+  final bool demo;
 }
 
 /// The whole app's state: stations, the user's settings and location,
@@ -43,8 +46,8 @@ class AppState extends ChangeNotifier {
     _trackingEnabled = _prefs.getBool('tracking') ?? true;
     _alertMyStation = _prefs.getBool('alertMyStation') ?? true;
     final saved = _prefs.getString('myStation');
-    if (saved != null && stations.any((s) => s.id == saved)) _myStationId = saved;
-    for (final s in stations) {
+    if (saved != null && _all.any((s) => s.id == saved)) _myStationId = saved;
+    for (final s in _all) {
       // Remembered across app restarts, so an ongoing flood alerts once per
       // rise rather than on every app open.
       final alerted = _prefs.getInt('alerted_${s.id}');
@@ -60,24 +63,34 @@ class AppState extends ChangeNotifier {
   final WeatherService _weather;
   final PredictionService _predictions;
 
-  final List<Station> stations = buildStations();
+  final List<Station> _all = buildStations();
   final Map<String, FloodLevel> _lastNotified = {};
+
+  /// Stations the user can see: sample stations only exist in Demo mode.
+  List<Station> get stations =>
+      _demoMode ? _all : _all.where((s) => !s.isSample).toList(growable: false);
 
   // ---------- Settings ----------
   late AppLanguage _language;
   late double _textScale;
   late bool _trackingEnabled;
   late bool _alertMyStation;
-  String _myStationId = '_TKTG0002'; // Bukit Tumbuh: live LSTM forecast
+  static const _defaultStationId = '_TKTG0002'; // Bukit Tumbuh: live LSTM forecast
+  String _myStationId = _defaultStationId;
 
   AppLanguage get language => _language;
   S get s => S(_language);
   double get textScale => _textScale;
   bool get trackingEnabled => _trackingEnabled;
   bool get alertMyStation => _alertMyStation;
-  Station get myStation => stationById(_myStationId);
+  /// A sample station picked in Demo mode falls back to the default
+  /// once Demo mode is off (the choice is kept for next time).
+  Station get myStation {
+    final st = stationById(_myStationId);
+    return st.isSample && !_demoMode ? stationById(_defaultStationId) : st;
+  }
 
-  Station stationById(String id) => stations.firstWhere((s) => s.id == id);
+  Station stationById(String id) => _all.firstWhere((s) => s.id == id);
 
   void setLanguage(AppLanguage l) {
     _language = l;
@@ -234,6 +247,19 @@ class AppState extends ChangeNotifier {
   Future<void> openPhoneSettings() => _location.openPhoneSettings();
 
   // ---------- Demo controls ----------
+  /// Demo mode shows the sample stations and allows made-up levels. It is
+  /// not saved: every app start is real data only.
+  bool _demoMode = false;
+  bool get demoMode => _demoMode;
+
+  void setDemoMode(bool on) {
+    if (on == _demoMode) return;
+    if (!on) resetAll(); // leave demo with real readings only
+    _demoMode = on;
+    notifyListeners();
+    loadForecast();
+  }
+
   Timer? _scenario;
   String? _scenarioStationId;
   bool get scenarioRunning => _scenario != null;
@@ -281,12 +307,36 @@ class AppState extends ChangeNotifier {
     _scenario?.cancel();
     _scenario = null;
     _scenarioStationId = null;
+    _testAlert?.cancel();
+    _testAlert = null;
+    _testAlertDue = null;
+    notifyListeners();
+  }
+
+  /// "Test alert outside the app": start the station at Normal, then after
+  /// [delay] jump it to [level], so the user has time to leave the app and
+  /// see the real notification arrive.
+  Timer? _testAlert;
+  DateTime? _testAlertDue;
+  DateTime? get testAlertDue => _testAlertDue;
+
+  void scheduleTestAlert(String stationId, FloodLevel level,
+      {Duration delay = const Duration(seconds: 10)}) {
+    stopScenario();
+    _pretendAtStationId = stationId; // make sure the user is affected
+    jumpTo(stationId, FloodLevel.normal);
+    _testAlertDue = DateTime.now().add(delay);
+    _testAlert = Timer(delay, () {
+      _testAlert = null;
+      _testAlertDue = null;
+      jumpTo(stationId, level);
+    });
     notifyListeners();
   }
 
   void resetAll() {
     stopScenario();
-    for (final st in stations) {
+    for (final st in _all) {
       st.resetToReal();
       _setLastNotified(st.id, st.level);
     }
@@ -318,10 +368,11 @@ class AppState extends ChangeNotifier {
   }
 
   void _evaluate(Station st) {
+    if (st.isSample && !_demoMode) return;
     // A live station shows a placeholder reading until the first live one
     // arrives. Judging alerts on it would look like "the water fell" and
     // wipe the saved alert memory, so wait for real data (or a demo value).
-    if (st.liveForecast && !st.hasLiveReading && !st.isDemoValue) return;
+    if (st.live && !st.hasLiveReading && !st.isDemoValue) return;
     final decision = AlertEngine.decide(
       current: st.level,
       lastNotified: _lastNotified[st.id]!,
@@ -334,17 +385,27 @@ class AppState extends ChangeNotifier {
   void _fireAlert(Station st) {
     final lvl = st.level;
     final metres = st.currentLevel.toStringAsFixed(2);
+    // The banner shows only ~18 characters of title beside the stage icon,
+    // so the title is just the stage and the place ("DANGER: Bukit Tumbuh").
+    // The advice comes first in the body; the level and full name after it.
+    final demo = _demoMode ? '${s.demoTag} ' : '';
     _notifications.showFloodAlert(
-      id: st.id.hashCode & 0x7fffffff,
-      title: '${s.alertTitle(lvl)} · ${st.name}',
-      body: '${s.alertBody(st.name, s.levelName(lvl), metres)}\n${s.levelAdvice(lvl)}',
+      id: notificationId(st),
+      level: lvl,
+      title: '${s.levelName(lvl).toUpperCase()}: ${st.shortName}',
+      body: '$demo${s.levelAdvice(lvl)}\n${s.alertBody(st.name, s.levelName(lvl), metres)}',
       color: LevelStyle.of(lvl).background,
     );
-    _pendingAlert = AlertEvent(st, lvl, st.currentLevel);
+    _pendingAlert = AlertEvent(st, lvl, st.currentLevel, demo: _demoMode);
     notifyListeners();
   }
 
-  // ---------- LSTM forecast (published by the FloodSense laptop) ----------
+  static int notificationId(Station st) => st.id.hashCode & 0x7fffffff;
+
+  /// The user has seen the alert in the app: stop a repeating Danger sound.
+  void acknowledgeAlert(Station st) => _notifications.cancel(notificationId(st));
+
+  // ---------- Live data (published by the FloodSense laptop) ----------
   final Map<String, PredictionResult> _predictionResults = {};
   final Set<String> _predictionLoading = {};
   Timer? _predictionTimer;
@@ -353,20 +414,30 @@ class AppState extends ChangeNotifier {
   PredictionResult? predictionFor(Station st) => _predictionResults[st.id];
   bool predictionLoading(Station st) => _predictionLoading.contains(st.id);
 
-  /// Fetch the newest forecast for every live station. The observed level in
-  /// it becomes the station's current reading, so alerts run on live data.
+  /// Fetch the newest reading (and forecast, where there is one) for every
+  /// live station. The newer of the two observed levels becomes the
+  /// station's current reading, so alerts run on live data.
   Future<void> loadPredictions() async {
     if (!_predictions.configured) return;
-    for (final st in stations.where((s) => s.liveForecast)) {
+    for (final st in _all.where((s) => s.live)) {
       if (_predictionLoading.contains(st.id)) continue;
       _predictionLoading.add(st.id);
       notifyListeners();
       try {
-        final r = await _predictions.fetchLatest(st.id);
-        _predictionResults[st.id] = r;
-        st.applyLiveReading(r.prediction.observedLevel, myt(r.prediction.basedOn));
-      } catch (e) {
-        debugPrint('[Prediction] $e');
+        final (reading, pred) = await (
+          _orNull('Reading', _predictions.fetchReading(st.id)),
+          st.liveForecast ? _orNull('Prediction', _predictions.fetchLatest(st.id)) : Future.value(null),
+        ).wait;
+        if (pred != null) _predictionResults[st.id] = pred;
+        // Whichever is newer: the 5-minute reading, or the hourly level the
+        // forecast was based on.
+        final candidates = [
+          if (reading != null) (reading.observedAt, reading.level),
+          if (pred != null) (pred.prediction.basedOn, pred.prediction.observedLevel),
+        ]..sort((a, b) => b.$1.compareTo(a.$1));
+        if (candidates.isNotEmpty) {
+          st.applyLiveReading(candidates.first.$2, myt(candidates.first.$1));
+        }
       } finally {
         _predictionLoading.remove(st.id);
         notifyListeners();
@@ -375,8 +446,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  static Future<T?> _orNull<T>(String what, Future<T> f) async {
+    try {
+      return await f;
+    } catch (e) {
+      debugPrint('[$what] $e');
+      return null;
+    }
+  }
+
   @override
   void dispose() {
+    _testAlert?.cancel();
     _predictionTimer?.cancel();
     _scenario?.cancel();
     _location.stop();

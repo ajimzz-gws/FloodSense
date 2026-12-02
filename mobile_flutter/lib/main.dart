@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'l10n/strings.dart';
 import 'screens/alert_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/map_screen.dart';
@@ -100,7 +101,12 @@ class _HomeShellState extends State<HomeShell> {
     final shown = replace ? nav.pushReplacement(route) : nav.push(route);
     _alertRoute = route;
     shown.then((_) {
-      if (identical(_alertRoute, route)) _alertRoute = null;
+      // Closed by the user (not replaced by a newer alert): they have seen
+      // it, so stop a repeating Danger notification sound.
+      if (identical(_alertRoute, route)) {
+        _alertRoute = null;
+        _app.acknowledgeAlert(event.station);
+      }
     });
   }
 
@@ -108,13 +114,24 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<AppState>().s;
+    final app = context.watch<AppState>();
+    final s = app.s;
     return Scaffold(
-      body: IndexedStack(index: _tab, children: [
-        HomeScreen(onChangeStation: () => setState(() => _tab = 1)),
-        StationsScreen(onChosen: _goHome),
-        MapScreen(onChosen: _goHome),
-        const SettingsScreen(),
+      body: Column(children: [
+        // Always visible while Demo mode is on, on every tab.
+        if (app.demoMode) _DemoBar(s: s, onTurnOff: () => app.setDemoMode(false)),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: app.demoMode, // the bar already sits below the status bar
+            child: IndexedStack(index: _tab, children: [
+              HomeScreen(onChangeStation: () => setState(() => _tab = 1)),
+              StationsScreen(onChosen: _goHome),
+              MapScreen(onChosen: _goHome),
+              const SettingsScreen(),
+            ]),
+          ),
+        ),
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
@@ -129,6 +146,43 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
               icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings_rounded), label: s.navSettings),
         ],
+      ),
+    );
+  }
+}
+
+/// The band shown on every tab while Demo mode is on.
+class _DemoBar extends StatelessWidget {
+  const _DemoBar({required this.s, required this.onTurnOff});
+  final S s;
+  final VoidCallback onTurnOff;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTheme.demo,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+          child: Row(children: [
+            const Icon(Icons.science_rounded, color: Colors.white, size: 26),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(s.demoBanner,
+                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 48),
+                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, decoration: TextDecoration.underline),
+              ),
+              onPressed: onTurnOff,
+              child: Text(s.demoTurnOff),
+            ),
+          ]),
+        ),
       ),
     );
   }

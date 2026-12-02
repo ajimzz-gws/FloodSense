@@ -4,22 +4,22 @@ import '../models/station.dart';
 
 /// Hardcoded station data for the prototype.
 ///
-/// Bukit Tumbuh is LIVE (see below). Drawbridge is a real InfoBanjir reading,
-/// hardcoded (publicinfobanjir.water.gov.my).
-/// The others are SAMPLE stations with made-up readings and thresholds, only
-/// there so the map and list have something to compare against. They are
-/// labelled "Sample data" everywhere in the app.
+/// Bukit Tumbuh and Drawbridge are LIVE: the FloodSense laptop publishes
+/// their latest JPS reading every hour (and an LSTM forecast for Bukit
+/// Tumbuh). The others are SAMPLE stations with made-up readings and
+/// thresholds. They only appear in Demo mode, labelled "Sample data".
 ///
 /// metLocationId is the MET Malaysia forecast district for each station
 /// (from api.data.gov.my/weather/forecast).
 List<Station> buildStations() => [
       // LIVE: readings and a 12 h LSTM forecast come from the FloodSense
-      // laptop via Supabase (model/predict.py). The values below are only a
-      // fallback until the first live reading arrives.
+      // laptop via Supabase (model/predict.py). The level and time below are
+      // only placeholders until the first live reading arrives.
       // Coordinates are approximate - verify against the JPS station list.
       Station(
         id: '_TKTG0002',
         name: 'Sg. Terengganu di Bukit Tumbuh (F1)',
+        shortName: 'Bukit Tumbuh',
         district: 'Kuala Terengganu',
         river: 'Sungai Terengganu',
         basin: 'Sg. Terengganu',
@@ -31,11 +31,14 @@ List<Station> buildStations() => [
         realLevel: 0.32,
         realReadingTime: DateTime(2026, 12, 2, 17, 0),
         metLocationId: 'Ds048',
+        live: true,
         liveForecast: true,
       ),
+      // LIVE reading only (no forecast). JPS station no. 0670341WL.
       Station(
-        id: '0670341WL',
+        id: '_TKTG0097',
         name: 'Sg. Terengganu di Drawbridge (F1)',
+        shortName: 'Drawbridge',
         district: 'Kuala Terengganu',
         river: 'Sungai Terengganu',
         basin: 'Sg. Terengganu',
@@ -47,10 +50,12 @@ List<Station> buildStations() => [
         realLevel: -0.30,
         realReadingTime: DateTime(2026, 11, 24, 14, 0),
         metLocationId: 'Ds048',
+        live: true,
       ),
       Station(
         id: 'SAMPLE-01',
         name: 'Sg. Besut di Jerteh',
+        shortName: 'Jerteh',
         district: 'Besut',
         river: 'Sungai Besut',
         basin: 'Sg. Besut',
@@ -67,6 +72,7 @@ List<Station> buildStations() => [
       Station(
         id: 'SAMPLE-02',
         name: 'Sg. Dungun di Bandar Dungun',
+        shortName: 'Dungun',
         district: 'Dungun',
         river: 'Sungai Dungun',
         basin: 'Sg. Dungun',
@@ -83,6 +89,7 @@ List<Station> buildStations() => [
       Station(
         id: 'SAMPLE-03',
         name: 'Sg. Kemaman di Chukai',
+        shortName: 'Chukai',
         district: 'Kemaman',
         river: 'Sungai Kemaman',
         basin: 'Sg. Kemaman',
