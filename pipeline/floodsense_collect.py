@@ -483,19 +483,13 @@ def to_frame(station: str, kind: str, live: bool = False):
     df = df.dropna(subset=["dt"]).drop_duplicates("dt").set_index("dt")
     df = df.sort_index()
 
-    if kind == "wl":
-        keep = [c for c in ("raw", "clean", "ecm", "final") if c in df]
-        out = df[keep].apply(pd.to_numeric, errors="coerce")
-        out = out.mask((out <= MISSING) | out.isin(MISSING_CODES))
-        if "severity" in df:
-            out["severity"] = df["severity"]
-    else:
-        # `clean` is the per-interval increment. cdaily / cyearly are running
-        # totals - do not feed those to the model, they leak the future.
-        keep = [c for c in ("raw", "clean", "chourly", "c15min") if c in df]
-        out = df[keep].apply(pd.to_numeric, errors="coerce")
-        out = out.mask((out <= MISSING) | out.isin(MISSING_CODES))
-
+    # Rainfall: `clean` is the per-interval increment. cdaily / cyearly are
+    # running totals - do not feed those to the model, they leak the future.
+    cols = ("raw", "clean", "ecm", "final") if kind == "wl" else ("raw", "clean", "chourly", "c15min")
+    out = df[[c for c in cols if c in df]].apply(pd.to_numeric, errors="coerce")
+    out = out.mask((out <= MISSING) | out.isin(MISSING_CODES))
+    if kind == "wl" and "severity" in df:
+        out["severity"] = df["severity"]
     return out
 
 

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
 import '../models/flood_level.dart';
+import '../models/prediction.dart' show myt;
 import '../models/station.dart';
 import '../services/location_service.dart';
 import '../state/app_state.dart';
@@ -139,11 +140,10 @@ class _StatusCard extends StatelessWidget {
     if (st.isDemoValue) {
       when = s.demoValueNote;
     } else if (st.liveForecast && st.hasLiveReading) {
-      final t = st.updatedAt;
-      final today = DateTime.now();
+      final t = st.updatedAt; // Malaysian time
+      final today = myt(DateTime.now().toUtc()); // not the phone's own zone
       final sameDay = t.year == today.year && t.month == today.month && t.day == today.day;
-      final hhmm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-      when = s.liveAsOf(sameDay ? hhmm : fmtDateTime(t));
+      when = s.liveAsOf(sameDay ? fmtTime(t) : fmtDateTime(t));
     } else {
       when = s.readingOf(fmtDateTime(st.updatedAt));
     }

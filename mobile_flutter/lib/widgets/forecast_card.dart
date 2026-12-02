@@ -11,11 +11,6 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'level_widgets.dart';
 
-String _hhmm(DateTime utc) {
-  final d = myt(utc);
-  return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-}
-
 /// The LSTM's 12-hour forecast for a live station.
 class ForecastCard extends StatelessWidget {
   const ForecastCard({super.key, required this.app, required this.station});
@@ -83,27 +78,31 @@ class _ForecastBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = result.prediction;
     final text = Theme.of(context).textTheme;
-    final peakLevel = station.classify(p.peakLevel);
+    // Peak from the forecast itself (first highest hour), so the card never
+    // depends on the stored peak fields matching the list.
+    final peak = p.forecast.isEmpty
+        ? LevelPoint(p.peakTime, p.peakLevel)
+        : p.forecast.reduce((a, b) => b.level > a.level ? b : a);
+    final peakLevel = station.classify(peak.level);
     final nowLevel = station.classify(p.observedLevel);
     final ageH = p.age(DateTime.now().toUtc()).inMinutes / 60;
 
-    // First forecast hour that reaches a higher stage than now, if any.
-    LevelPoint? firstRise;
-    if (peakLevel > nowLevel) {
-      firstRise = p.forecast.firstWhere((pt) => station.classify(pt.level) == peakLevel);
-    }
+    // First forecast hour that reaches the peak stage, if that is a rise.
+    final firstRise = peakLevel > nowLevel
+        ? p.forecast.firstWhere((pt) => station.classify(pt.level) == peakLevel, orElse: () => peak)
+        : null;
     final style = LevelStyle.of(peakLevel);
     final summary = firstRise != null
-        ? s.forecastReach(s.levelName(peakLevel), _hhmm(firstRise.time), fmtMetres(firstRise.level))
-        : s.forecastStay(s.levelName(peakLevel), fmtMetres(p.peakLevel), _hhmm(p.peakTime));
+        ? s.forecastReach(s.levelName(peakLevel), fmtTime(myt(firstRise.time)), fmtMetres(firstRise.level))
+        : s.forecastStay(s.levelName(peakLevel), fmtMetres(peak.level), fmtTime(myt(peak.time)));
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (result.fromCache) ...[
-        _Note(icon: Icons.cloud_off_rounded, color: const Color(0xFFECEFF1),
+        NoteBox(icon: Icons.cloud_off_rounded, color: const Color(0xFFECEFF1),
             text: s.forecastCached(fmtDateTime(myt(p.issuedAt)))),
         const SizedBox(height: 10),
       ] else if (ageH > 3) ...[
-        _Note(icon: Icons.schedule_rounded, color: const Color(0xFFECEFF1),
+        NoteBox(icon: Icons.schedule_rounded, color: const Color(0xFFECEFF1),
             text: s.forecastStale(ageH.floor())),
         const SizedBox(height: 10),
       ],
@@ -190,7 +189,7 @@ class _HourTile extends StatelessWidget {
       ),
       child: Column(children: [
         Text(s.inHours(hours), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-        Text(_hhmm(pt.time), style: const TextStyle(fontSize: 13, color: AppTheme.inkSoft)),
+        Text(fmtTime(myt(pt.time)), style: const TextStyle(fontSize: 13, color: AppTheme.inkSoft)),
         const SizedBox(height: 4),
         Text(fmtMetres(pt.level), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         const SizedBox(height: 4),
@@ -232,26 +231,6 @@ class _LegendDot extends StatelessWidget {
   }
 }
 
-class _Note extends StatelessWidget {
-  const _Note({required this.icon, required this.color, required this.text});
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 24, color: AppTheme.ink),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 15, height: 1.35))),
-      ]),
-    );
-  }
-}
 
 /// Observed (last 24 h, solid) + forecast (next 12 h, dashed) with the
 /// alert / warning / danger lines and a "Now" marker.
@@ -295,11 +274,11 @@ class _ChartPainter extends CustomPainter {
       (FloodLevel.danger, station.dangerLevel),
     ]) {
       if (value > hi || value < lo) continue;
-      final c = LevelStyle.of(lvl).background;
-      final paint = Paint()..color = c..strokeWidth = 2;
+      final style = LevelStyle.of(lvl);
+      final paint = Paint()..color = style.background..strokeWidth = 2;
       _dashed(canvas, Offset(left, y(value)), Offset(left + w, y(value)), paint, 6, 4);
       _text(canvas, s.levelName(lvl), Offset(left + 4, y(value) - 17),
-          TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: c == const Color(0xFFFDD835) ? const Color(0xFF9A7B00) : c));
+          TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: style.outline));
     }
 
     // Now marker

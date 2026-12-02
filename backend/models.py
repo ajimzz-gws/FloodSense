@@ -48,12 +48,3 @@ class NotificationPayload(BaseModel):
     title: str
     body: str
     data: Dict
-
-
-class AlertArea(BaseModel):
-    area_id: str
-    name: str
-    lat: float
-    lng: float
-    radius_km: float
-    risk_level: str  # "Safe" | "Warning" | "Danger"

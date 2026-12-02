@@ -161,7 +161,8 @@ treat the station notes as a first guess.
 - Live: `predict.py` fetches only the 5 JPS series the model uses (`LIVE_SERIES`:
   Bukit Tumbuh WL + 4 rain gauges; 7 days, one request each, polite
   delay) + Open-Meteo marine forecast, applies the same QC and features as
-  training, and refuses to forecast if the last reading is > 3 h old.
+  training, and refuses to forecast if the last reading is > 3 h old (counted
+  from the end of its hour: `MAX_DATA_AGE_H` + `HOUR_LABEL_SLACK_H`).
 
 ## App conventions (`mobile_flutter/`)
 

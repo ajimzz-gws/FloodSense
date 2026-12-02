@@ -245,7 +245,6 @@ def main():
 
     torch.manual_seed(SEED)
     rng = np.random.default_rng(SEED)
-    torch.set_num_threads(max(1, torch.get_num_threads()))
 
     hourly = pd.read_csv(DATA, index_col=0, parse_dates=True)
     hourly = hourly[hourly.index >= DATA_FROM]

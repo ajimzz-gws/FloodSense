@@ -53,7 +53,10 @@ LIVE_SERIES = [
 ]
 LIVE_STATIONS = list(dict.fromkeys(st for st, _ in LIVE_SERIES))
 LIVE_DAYS = 7            # 48 h lookback + 72 h rain window + slack
-MAX_DATA_AGE_H = 3       # refuse to forecast from older observations
+MAX_DATA_AGE_H = 3       # refuse to forecast from older observations...
+# ...measured from the END of the last hour: hourly values are labelled at the
+# start of their hour (14:00 = 14:00-14:59), so allow one more hour of slack.
+HOUR_LABEL_SLACK_H = 1
 
 
 def load_env(path: Path) -> dict:
@@ -105,14 +108,12 @@ def forecast(hourly: pd.DataFrame, now: datetime) -> dict:
 
     t = observed.index[-1]                  # last hour with a real reading
     age_h = (now - t).total_seconds() / 3600
-    if age_h > MAX_DATA_AGE_H + 1:
+    if age_h > MAX_DATA_AGE_H + HOUR_LABEL_SLACK_H:
         return {"status": "stale", "last_observation": t.isoformat(), "age_hours": round(age_h, 1)}
 
     f = F.build_features(hourly[hourly.index <= t + pd.Timedelta(hours=F.HORIZON_H)],
                          extend_edges=True)
-    f = f[f.index <= t + pd.Timedelta(hours=F.HORIZON_H)]
     past = f.loc[:t, F.PAST_FEATURES].tail(F.LOOKBACK_H)
-    fut = f.loc[t + pd.Timedelta(hours=1):, F.FUTURE_FEATURES].head(F.HORIZON_H)
     # The future tide comes from the marine forecast, which build_features may
     # leave unfilled past the last observation: take it straight from hourly.
     tide_future = hourly["tide_m"].reindex(

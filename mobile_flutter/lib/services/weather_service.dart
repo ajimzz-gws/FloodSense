@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/prediction.dart' show myt;
 import '../models/weather.dart';
 
 /// Result of loading a forecast: the days, when MET data was fetched,
@@ -37,7 +38,7 @@ class WeatherService {
       if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
       final days = _parse(res.body);
       if (days.isEmpty) throw Exception('No forecast for $locationId');
-      final now = DateTime.now();
+      final now = myt(DateTime.now().toUtc()); // shown as "Updated", in Malaysian time
       await _prefs.setString('wx_$locationId', res.body);
       await _prefs.setString('wx_${locationId}_at', now.toIso8601String());
       return ForecastResult(days, now);
@@ -54,10 +55,11 @@ class WeatherService {
     }
   }
 
-  /// Parse, sort by date, and drop days that are already over.
+  /// Parse, sort by date, and drop days that are already over in Malaysia
+  /// (MET dates are Malaysian calendar days, whatever the phone's zone).
   static List<ForecastDay> _parse(String body) {
     final list = (jsonDecode(body) as List).cast<Map<String, dynamic>>();
-    final now = DateTime.now();
+    final now = myt(DateTime.now().toUtc());
     final today = DateTime(now.year, now.month, now.day);
     final days = list.map(ForecastDay.fromJson).where((d) => !d.date.isBefore(today)).toList()
       ..sort((a, b) => a.date.compareTo(b.date));

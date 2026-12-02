@@ -347,13 +347,11 @@ class AppState extends ChangeNotifier {
   // ---------- LSTM forecast (published by the FloodSense laptop) ----------
   final Map<String, PredictionResult> _predictionResults = {};
   final Set<String> _predictionLoading = {};
-  final Set<String> _predictionFailed = {};
   Timer? _predictionTimer;
 
   bool get predictionsConfigured => _predictions.configured;
   PredictionResult? predictionFor(Station st) => _predictionResults[st.id];
   bool predictionLoading(Station st) => _predictionLoading.contains(st.id);
-  bool predictionFailed(Station st) => _predictionFailed.contains(st.id);
 
   /// Fetch the newest forecast for every live station. The observed level in
   /// it becomes the station's current reading, so alerts run on live data.
@@ -362,7 +360,6 @@ class AppState extends ChangeNotifier {
     for (final st in stations.where((s) => s.liveForecast)) {
       if (_predictionLoading.contains(st.id)) continue;
       _predictionLoading.add(st.id);
-      _predictionFailed.remove(st.id);
       notifyListeners();
       try {
         final r = await _predictions.fetchLatest(st.id);
@@ -370,7 +367,6 @@ class AppState extends ChangeNotifier {
         st.applyLiveReading(r.prediction.observedLevel, myt(r.prediction.basedOn));
       } catch (e) {
         debugPrint('[Prediction] $e');
-        _predictionFailed.add(st.id);
       } finally {
         _predictionLoading.remove(st.id);
         notifyListeners();

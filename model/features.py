@@ -91,7 +91,7 @@ def build_features(hourly: pd.DataFrame, extend_edges: bool = False) -> pd.DataF
 # Windows
 # --------------------------------------------------------------------------
 
-def make_windows(f: pd.DataFrame, with_target: bool = True):
+def make_windows(f: pd.DataFrame):
     """Slice the feature frame into model samples.
 
     Each sample is anchored at hour t (the last observed hour):
@@ -99,7 +99,8 @@ def make_windows(f: pd.DataFrame, with_target: bool = True):
       future = FUTURE_FEATURES for t+1 .. t+12    -> (HORIZON_H, n_future)
       y      = wl(t+k) - wl(t), k = 1..12         -> (HORIZON_H,)
     Only windows with no missing values are kept.
-    Returns past, future, y (or None), anchor times, wl at t.
+    Returns past, future, y, anchor times, wl at t.
+    (Live prediction builds its single window in predict.py.)
     """
     past_all = f[PAST_FEATURES].to_numpy(dtype=np.float32)
     fut_all = f[FUTURE_FEATURES].to_numpy(dtype=np.float32)
@@ -107,17 +108,15 @@ def make_windows(f: pd.DataFrame, with_target: bool = True):
     n = len(f)
 
     P, F, Y, T, W = [], [], [], [], []
-    last = n - HORIZON_H if with_target else n - HORIZON_H
-    for t in range(LOOKBACK_H - 1, last):
+    for t in range(LOOKBACK_H - 1, n - HORIZON_H):
         p = past_all[t - LOOKBACK_H + 1: t + 1]
         fu = fut_all[t + 1: t + 1 + HORIZON_H]
         if np.isnan(p).any() or np.isnan(fu).any():
             continue
-        if with_target:
-            y = wl[t + 1: t + 1 + HORIZON_H] - wl[t]
-            if np.isnan(y).any():
-                continue
-            Y.append(y)
+        y = wl[t + 1: t + 1 + HORIZON_H] - wl[t]
+        if np.isnan(y).any():
+            continue
+        Y.append(y)
         P.append(p)
         F.append(fu)
         T.append(f.index[t])
@@ -127,7 +126,7 @@ def make_windows(f: pd.DataFrame, with_target: bool = True):
         return None
     past = np.stack(P)
     future = np.stack(F)
-    y = np.stack(Y) if with_target else None
+    y = np.stack(Y)
     return past, future, y, pd.DatetimeIndex(T), np.asarray(W, dtype=np.float32)
 
 

@@ -98,7 +98,7 @@ class _Forecast extends StatelessWidget {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (result.fromCache) ...[
-        _Note(
+        NoteBox(
           icon: Icons.cloud_off_rounded,
           color: const Color(0xFFECEFF1),
           text: s.offlineForecast(fmtDateTime(result.fetchedAt)),
@@ -150,7 +150,7 @@ class _Forecast extends StatelessWidget {
       // ---- Flood-relevant rain note ----
       if (heavyToday || heavySoon) ...[
         const SizedBox(height: 10),
-        _Note(
+        NoteBox(
           icon: Icons.water_drop_rounded,
           color: const Color(0xFFFFF3CD),
           text: heavyToday ? s.rainNoteToday : s.rainNoteSoon,
@@ -232,27 +232,6 @@ class _DayRow extends StatelessWidget {
         const SizedBox(width: 8),
         Text('${day.minTemp}–${day.maxTemp}°',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-      ]),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  const _Note({required this.icon, required this.color, required this.text});
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 26, color: AppTheme.ink),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 16, height: 1.35, color: AppTheme.ink))),
       ]),
     );
   }

@@ -7,10 +7,11 @@ import '../theme/app_theme.dart';
 
 String fmtMetres(double m) => '${m.toStringAsFixed(2)} m';
 
-String fmtDateTime(DateTime d) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
-}
+String _two(int n) => n.toString().padLeft(2, '0');
+
+String fmtDateTime(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year} ${fmtTime(d)}';
+
+String fmtTime(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
 
 /// Small pill: icon + level word on the level colour.
 class LevelChip extends StatelessWidget {
@@ -213,5 +214,28 @@ class ThresholdTable extends StatelessWidget {
           ]),
         ),
     ]);
+  }
+}
+
+
+/// Tinted full-width message with an icon (offline / stale / heavy-rain notes).
+class NoteBox extends StatelessWidget {
+  const NoteBox({super.key, required this.icon, required this.color, required this.text});
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 26, color: AppTheme.ink),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 16, height: 1.35, color: AppTheme.ink))),
+      ]),
+    );
   }
 }

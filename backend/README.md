@@ -26,8 +26,12 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 The API will be available at `http://localhost:8000`.  
 Interactive docs: `http://localhost:8000/docs` (`/` redirects there)
 
-> **Status:** paused. The Flutter app (`../mobile_flutter`) runs on hardcoded river data and
-> does not call this backend yet.
+> **Status:** paused. The Flutter app (`../mobile_flutter`) does not call this backend; live
+> forecasts go laptop -> Supabase -> app instead.
+
+> ⚠️ **Do not deploy this backend publicly as-is.** It has no authentication: `GET /users/`
+> returns every user's email, home address, last location and push token, and CORS allows any
+> origin. Before any public use, add authentication and remove or protect the user list endpoint.
 
 ---
 
@@ -152,4 +156,5 @@ backend/
 | `FloodRiskScore` | station_id, risk_score (0–1), risk_label, histories, predicted_at |
 | `LocationUpdate` | user_id, lat, lng, timestamp |
 | `NotificationPayload` | user_id, title, body, data |
-| `AlertArea` | area_id, name, lat, lng, radius_km, risk_level |
+
+Alert areas live in the SQLite `alert_areas` table (`database.py`); they have no Pydantic model.

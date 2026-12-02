@@ -8,14 +8,17 @@ import '../models/flood_level.dart';
 /// works for colour-blind users. Text colours were chosen for at least
 /// 4.5:1 contrast on their backgrounds (WCAG AA).
 class LevelStyle {
-  const LevelStyle(this.background, this.foreground, this.icon);
+  const LevelStyle(this.background, this.foreground, this.icon, {Color? outline})
+      : _outline = outline;
   final Color background;
   final Color foreground;
   final IconData icon;
+  final Color? _outline;
 
-  /// Colour for thin outlines and lines on white. Alert yellow is too faint
-  /// as a line (about 1.5:1 on white), so it gets a dark gold instead.
-  Color get outline => background == const Color(0xFFFDD835) ? const Color(0xFFB08D00) : background;
+  /// Colour for thin outlines, lines and small text on white. Defaults to the
+  /// background colour; Alert yellow is too faint there (about 1.5:1 on
+  /// white), so it sets a dark gold instead.
+  Color get outline => _outline ?? background;
 
   /// Light fill for tiles and highlighted rows.
   Color get tint => background.withValues(alpha: 0.16);
@@ -24,7 +27,8 @@ class LevelStyle {
         FloodLevel.normal => const LevelStyle(
             Color(0xFF1565C0), Colors.white, Icons.check_circle_rounded),
         FloodLevel.alert => const LevelStyle(
-            Color(0xFFFDD835), Color(0xFF1A1A1A), Icons.notifications_active_rounded),
+            Color(0xFFFDD835), Color(0xFF1A1A1A), Icons.notifications_active_rounded,
+            outline: Color(0xFFB08D00)),
         FloodLevel.warning => const LevelStyle(
             Color(0xFFF57C00), Color(0xFF1A1A1A), Icons.warning_rounded),
         FloodLevel.danger => const LevelStyle(

@@ -52,7 +52,6 @@ class S {
   String get sampleData => _t('Sample data', 'Data contoh');
   String get demoValue => _t('Demo value', 'Nilai demo');
   String get changeStation => _t('Change station', 'Tukar stesen');
-  String get yourArea => _t('Your area', 'Kawasan anda');
   String get locationOff =>
       _t('Location is off. Turn it on in Settings to get alerts where you are.',
           'Lokasi dimatikan. Hidupkan dalam Tetapan untuk menerima amaran di tempat anda.');
