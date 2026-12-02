@@ -49,7 +49,7 @@ class LocationService {
         notificationIcon: const AndroidResource(name: 'ic_stat_flood', defType: 'drawable'),
         enableWakeLock: true,
         setOngoing: true,
-        color: const Color(0xFF0D47A1),
+        color: const Color(0xFF102C40), // AppTheme.navy
       ),
     );
     _sub = Geolocator.getPositionStream(locationSettings: settings).listen(

@@ -46,7 +46,6 @@ class S {
   String get waterLevel => _t('Water level', 'Paras air');
   String get whatToDo => _t('What you should do', 'Apa yang perlu dilakukan');
   String get levelsTitle => _t('River levels', 'Paras sungai');
-  String get now => _t('NOW', 'KINI');
   String usualLevel(String m) => _t('Usual level $m', 'Paras biasa $m');
   String get updated => _t('Updated', 'Dikemas kini');
   String get sampleData => _t('Sample data', 'Data contoh');
@@ -70,9 +69,6 @@ class S {
   String get demoValueNote => _t('Demo value (not real)', 'Nilai demo (bukan sebenar)');
   String get showLevels => _t('Show all levels', 'Tunjuk semua paras');
   String get hideLevels => _t('Hide levels', 'Sembunyi paras');
-  String get sourceLive => _t(
-      'Source: JPS readings · forecast by FloodSense LSTM',
-      'Sumber: bacaan JPS · ramalan oleh LSTM FloodSense');
   String get legend => _t('Legend', 'Petunjuk');
   String get myStationMap => _t('My station', 'Stesen saya');
   String get allStations => _t('All stations', 'Semua stesen');
@@ -81,8 +77,17 @@ class S {
   String get pretendingHere => _t(
       'Demo: pretending you are at this station.',
       'Demo: berpura-pura anda berada di stesen ini.');
-  String get dataSource =>
-      _t('Source: InfoBanjir (JPS Malaysia)', 'Sumber: InfoBanjir (JPS Malaysia)');
+  String get sourceJps => 'JPS InfoBanjir';
+  String officialName(String n) => _t('JPS station: $n', 'Stesen JPS: $n');
+  String observedBy(String when) =>
+      _t('Observed · JPS InfoBanjir · $when', 'Dicerap · JPS InfoBanjir · $when');
+  String get noReading => _t('No live reading yet', 'Belum ada bacaan langsung');
+  String get noReadingBody => _t(
+      'The level will appear here once the first JPS reading arrives. Pull down to refresh.',
+      'Paras akan dipaparkan sebaik sahaja bacaan JPS pertama diterima. Tarik ke bawah untuk muat semula.');
+  String readingStale(int hours) => _t(
+      'This reading is $hours h old. The river may have changed since. Check InfoBanjir and follow the authorities.',
+      'Bacaan ini berusia $hours jam. Paras sungai mungkin telah berubah. Semak InfoBanjir dan ikuti arahan pihak berkuasa.');
 
   // Weather (MET Malaysia)
   String get weatherTitle => _t('Weather forecast', 'Ramalan cuaca');
@@ -122,8 +127,17 @@ class S {
 
   // LSTM forecast
   String get forecastTitle => _t('River level forecast', 'Ramalan paras sungai');
-  String get forecastSubtitle =>
-      _t('FloodSense LSTM model · next 12 hours', 'Model LSTM FloodSense · 12 jam akan datang');
+  String get forecastSubtitle => _t('FloodSense forecast (computer model) · next 12 hours',
+      'Ramalan FloodSense (model komputer) · 12 jam akan datang');
+  String get forecastCaveat => _t(
+      'A computer prediction, not an official JPS reading. It may miss sudden rises.',
+      'Ramalan komputer, bukan bacaan rasmi JPS. Ia mungkin terlepas kenaikan mendadak.');
+  String get predictedLevels => _t('Predicted level', 'Paras ramalan');
+  String trendRising(String metres) =>
+      _t('Rising: +$metres in the next 6 h', 'Meningkat: +$metres dalam 6 jam akan datang');
+  String trendFalling(String metres) =>
+      _t('Falling: −$metres in the next 6 h', 'Menurun: −$metres dalam 6 jam akan datang');
+  String get trendSteady => _t('Steady over the next 6 h', 'Stabil dalam 6 jam akan datang');
   String get forecastNotConnected => _t(
       'Live forecast is not connected yet.',
       'Ramalan langsung belum disambungkan.');
@@ -132,14 +146,14 @@ class S {
       'Could not load the forecast. Check your internet connection.',
       'Ramalan tidak dapat dimuatkan. Semak sambungan internet anda.');
   String forecastReach(String level, String time, String metres) => _t(
-      'Expected to reach ${level.toUpperCase()} around $time ($metres).',
-      'Dijangka mencapai paras ${level.toUpperCase()} sekitar $time ($metres).');
+      'Expected to reach $level around $time ($metres).',
+      'Dijangka mencapai paras $level sekitar $time ($metres).');
   String forecastStay(String level, String metres, String time) => _t(
-      'Expected to stay ${level.toUpperCase()}. Highest: $metres around $time.',
-      'Dijangka kekal ${level.toUpperCase()}. Tertinggi: $metres sekitar $time.');
+      'Expected to stay $level. Highest: $metres around $time.',
+      'Dijangka kekal $level. Tertinggi: $metres sekitar $time.');
   String inHours(int h) => _t('In $h h', 'Dalam $h jam');
   String get observedLabel => _t('Observed', 'Dicerap');
-  String get forecastLabel => _t('Forecast', 'Ramalan');
+  String get forecastLabel => _t('Predicted', 'Ramalan');
   String forecastStale(int hours) => _t(
       'This forecast is $hours h old. The forecasting computer may be offline.',
       'Ramalan ini berusia $hours jam. Komputer ramalan mungkin di luar talian.');
@@ -181,6 +195,33 @@ class S {
   String get alertMyStationHint => _t(
       'Get alerts for your chosen station even when you are far away (for example, your family\'s area).',
       'Terima amaran untuk stesen pilihan anda walaupun anda jauh (contohnya, kawasan keluarga anda).');
+  String get sectionDisplay => _t('Display', 'Paparan');
+  String get sectionAlerts => _t('Alerts', 'Pemberitahuan');
+  String get sectionAbout => _t('About', 'Perihal');
+  String get learnMore => _t('Learn more', 'Ketahui lanjut');
+  String get close => _t('Close', 'Tutup');
+  String get alertMyStationShort =>
+      _t('Even when you are far away from it.', 'Walaupun anda jauh dari stesen itu.');
+  String get demoModeShort => _t(
+      'Sample stations and manual levels, for presentations.',
+      'Stesen contoh dan paras manual, untuk pembentangan.');
+  String get aboutTitle => _t('About & data sources', 'Perihal & sumber data');
+  String get aboutSubtitle => _t('Sources, disclaimer, version', 'Sumber, penafian, versi');
+  String get disclaimer => _t(
+      'FloodSense is not an official JPS warning. Follow instructions from the authorities.',
+      'FloodSense bukan amaran rasmi JPS. Ikuti arahan pihak berkuasa.');
+  String get dataSources => _t('Data sources', 'Sumber data');
+  String get creditLevels => _t(
+      'River levels and stage thresholds: Department of Irrigation and Drainage Malaysia (JPS), Public InfoBanjir.',
+      'Paras sungai dan paras amaran: Jabatan Pengairan dan Saliran Malaysia (JPS), Public InfoBanjir.');
+  String get creditForecast => _t(
+      'River level forecast: FloodSense LSTM computer model, trained on JPS readings with Open-Meteo tide data. It is a student research prototype.',
+      'Ramalan paras sungai: model komputer LSTM FloodSense, dilatih dengan bacaan JPS dan data pasang surut Open-Meteo. Ia prototaip penyelidikan pelajar.');
+  String get creditWeather => _t(
+      'Weather: Malaysian Meteorological Department (MET Malaysia), via data.gov.my.',
+      'Cuaca: Jabatan Meteorologi Malaysia (MET Malaysia), melalui data.gov.my.');
+  String get creditMap => _t('Map: © OpenStreetMap contributors.', 'Peta: © penyumbang OpenStreetMap.');
+  String version(String v) => _t('Version $v', 'Versi $v');
   String get demoMode => _t('Demo mode', 'Mod demo');
   String get demoModeHint => _t(
       'Shows sample stations and lets you change water levels by hand, to show how alerts work.',

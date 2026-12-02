@@ -11,7 +11,12 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'level_widgets.dart';
 
-/// The LSTM's 12-hour forecast for a live station.
+/// A 6 h change smaller than this is shown as "steady".
+const _steadyM = 0.05;
+
+/// The LSTM's 12-hour forecast for a live station. Everything in this section
+/// is a prediction, and is labelled as one; the observed reading lives in the
+/// status block above.
 class ForecastCard extends StatelessWidget {
   const ForecastCard({super.key, required this.app, required this.station});
   final AppState app;
@@ -30,13 +35,13 @@ class ForecastCard extends StatelessWidget {
     } else if (result == null) {
       body = loading
           ? Row(children: [
-              const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
-              const SizedBox(width: 14),
-              Text(s.forecastLoading, style: text.bodyLarge),
+              const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+              const SizedBox(width: Space.md),
+              Expanded(child: Text(s.forecastLoading, style: text.bodyLarge)),
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(s.forecastFailed, style: text.bodyLarge),
-              const SizedBox(height: 10),
+              const SizedBox(height: Space.sm),
               OutlinedButton.icon(
                 onPressed: app.loadPredictions,
                 icon: const Icon(Icons.refresh_rounded),
@@ -47,23 +52,19 @@ class ForecastCard extends StatelessWidget {
       body = _ForecastBody(result: result, station: station, s: s);
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Icon(Icons.insights_rounded, size: 26, color: AppTheme.primary),
-            const SizedBox(width: 8),
-            Expanded(child: Text(s.forecastTitle, style: text.titleLarge)),
-            // Refresh is pull-down on the whole Home page; just show progress.
-            if (result != null && loading)
-              const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
-          ]),
-          Text(s.forecastSubtitle, style: text.bodySmall),
-          const SizedBox(height: 12),
-          body,
-        ]),
-      ),
+    return Section(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SectionHeader(
+          s.forecastTitle,
+          // Refresh is pull-down on the whole Home page; just show progress.
+          trailing: result != null && loading
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : null,
+        ),
+        SourceLine(s.forecastSubtitle),
+        const SizedBox(height: Space.md),
+        body,
+      ]),
     );
   }
 }
@@ -91,44 +92,46 @@ class _ForecastBody extends StatelessWidget {
     final firstRise = peakLevel > nowLevel
         ? p.forecast.firstWhere((pt) => station.classify(pt.level) == peakLevel, orElse: () => peak)
         : null;
-    final style = LevelStyle.of(peakLevel);
     final summary = firstRise != null
         ? s.forecastReach(s.levelName(peakLevel), fmtTime(myt(firstRise.time)), fmtMetres(firstRise.level))
         : s.forecastStay(s.levelName(peakLevel), fmtMetres(peak.level), fmtTime(myt(peak.time)));
 
+    // Trend over the next 6 hours, from the last observation.
+    final at6 = p.at(6);
+    final delta = at6 == null ? null : at6.level - p.observedLevel;
+    final (trendIcon, trendText) = switch (delta) {
+      null => (null, null),
+      final d when d >= _steadyM => (Icons.trending_up_rounded, s.trendRising(fmtMetres(d))),
+      final d when d <= -_steadyM => (Icons.trending_down_rounded, s.trendFalling(fmtMetres(-d))),
+      _ => (Icons.trending_flat_rounded, s.trendSteady),
+    };
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (result.fromCache) ...[
-        NoteBox(icon: Icons.cloud_off_rounded, color: const Color(0xFFECEFF1),
-            text: s.forecastCached(fmtDateTime(myt(p.issuedAt)))),
-        const SizedBox(height: 10),
+        NoteBox(icon: Icons.cloud_off_rounded, text: s.forecastCached(fmtDateTime(myt(p.issuedAt)))),
+        const SizedBox(height: Space.md),
       ] else if (ageH > 3) ...[
-        NoteBox(icon: Icons.schedule_rounded, color: const Color(0xFFECEFF1),
-            text: s.forecastStale(ageH.floor())),
-        const SizedBox(height: 10),
+        NoteBox(icon: Icons.schedule_rounded, strong: true, text: s.forecastStale(ageH.floor())),
+        const SizedBox(height: Space.md),
       ],
 
-      // Plain-language summary, coloured by the highest forecast stage.
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: peakLevel == FloodLevel.normal ? const Color(0xFFE8F0FB) : style.background,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(style.icon, size: 30,
-              color: peakLevel == FloodLevel.normal ? AppTheme.primary : style.foreground),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(summary,
-                style: TextStyle(
-                  fontSize: 19, fontWeight: FontWeight.w700, height: 1.3,
-                  color: peakLevel == FloodLevel.normal ? AppTheme.ink : style.foreground,
-                )),
-          ),
+      // Plain-language summary, marked with the highest forecast stage.
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        StageSwatch(level: peakLevel),
+        const SizedBox(width: Space.md),
+        Expanded(child: Text(summary, style: text.titleMedium)),
+      ]),
+      if (trendText != null) ...[
+        const SizedBox(height: Space.sm),
+        Row(children: [
+          SizedBox(width: 28, child: Icon(trendIcon, size: 24, color: AppTheme.ink)),
+          const SizedBox(width: Space.md),
+          Expanded(child: Text(trendText, style: text.bodyMedium)),
         ]),
-      ),
-      const SizedBox(height: 14),
+      ],
+      const SizedBox(height: Space.md),
+      NoteBox(icon: Icons.info_outline_rounded, text: s.forecastCaveat),
+      const SizedBox(height: Space.lg),
 
       // Chart
       Semantics(
@@ -138,77 +141,77 @@ class _ForecastBody extends StatelessWidget {
             height: 220,
             child: CustomPaint(
               size: Size.infinite,
-              painter: _ChartPainter(p, station, s),
+              painter: _ChartPainter(p, station, s, MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.3)),
             ),
           ),
         ),
       ),
-      const SizedBox(height: 6),
-      Row(children: [
-        _LegendDot(color: AppTheme.ink, label: s.observedLabel),
-        const SizedBox(width: 16),
-        _LegendDot(color: const Color(0xFF1E88E5), label: s.forecastLabel, dashed: true),
+      const SizedBox(height: Space.sm),
+      Wrap(spacing: Space.lg, runSpacing: Space.xs, children: [
+        _LegendLine(color: AppTheme.ink, label: s.observedLabel),
+        _LegendLine(color: AppTheme.forecast, label: s.forecastLabel, dashed: true),
       ]),
-      const SizedBox(height: 12),
+      const SizedBox(height: Space.lg),
 
-      // 3 / 6 / 12 h tiles
-      Row(children: [
-        for (final h in const [3, 6, 12]) ...[
-          if (h != 3) const SizedBox(width: 8),
-          Expanded(child: _HourTile(point: p.at(h), hours: h, station: station, s: s)),
-        ],
-      ]),
-      const SizedBox(height: 10),
-      Text('${s.updated}: ${fmtDateTime(myt(p.issuedAt))}', style: text.bodySmall),
+      // Predicted level at 3 / 6 / 12 h, as rows (they reflow at large text).
+      Text(s.predictedLevels, style: text.titleSmall),
+      const SizedBox(height: Space.xs),
+      for (final h in const [3, 6, 12]) ...[
+        if (p.at(h) != null) _HourRow(point: p.at(h)!, hours: h, station: station, s: s),
+        if (h != 12) const Divider(),
+      ],
+      const SizedBox(height: Space.md),
+      SourceLine('${s.updated}: ${fmtDateTime(myt(p.issuedAt))}'),
       if (p.testRmse['6h'] != null && p.testRmse['12h'] != null)
-        Text(s.forecastAccuracy(p.testRmse['6h']!.toStringAsFixed(2), p.testRmse['12h']!.toStringAsFixed(2)),
-            style: text.bodySmall),
+        SourceLine(s.forecastAccuracy(p.testRmse['6h']!.toStringAsFixed(2), p.testRmse['12h']!.toStringAsFixed(2))),
     ]);
   }
 }
 
-class _HourTile extends StatelessWidget {
-  const _HourTile({required this.point, required this.hours, required this.station, required this.s});
-  final LevelPoint? point;
+class _HourRow extends StatelessWidget {
+  const _HourRow({required this.point, required this.hours, required this.station, required this.s});
+  final LevelPoint point;
   final int hours;
   final Station station;
   final S s;
 
   @override
   Widget build(BuildContext context) {
-    final pt = point;
-    if (pt == null) return const SizedBox.shrink();
-    final lvl = station.classify(pt.level);
-    final st = LevelStyle.of(lvl);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-      decoration: BoxDecoration(
-        color: st.tint,
-        border: Border.all(color: st.outline, width: 2.5),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(children: [
-        Text(s.inHours(hours), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-        Text(fmtTime(myt(pt.time)), style: const TextStyle(fontSize: 13, color: AppTheme.inkSoft)),
-        const SizedBox(height: 4),
-        Text(fmtMetres(pt.level), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 4),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(st.icon, size: 16, color: st.outline),
-          const SizedBox(width: 3),
-          Flexible(
-            child: Text(s.levelName(lvl),
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-          ),
-        ]),
-      ]),
+    final lvl = station.classify(point.level);
+    final text = Theme.of(context).textTheme;
+    final when = Text.rich(TextSpan(children: [
+      TextSpan(text: s.inHours(hours), style: const TextStyle(fontWeight: FontWeight.w600)),
+      TextSpan(text: '  ${fmtTime(myt(point.time))}', style: text.bodySmall),
+    ]), style: text.bodyLarge);
+    final value = Text(fmtMetres(point.level),
+        style: text.titleMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]));
+    final stage = Row(mainAxisSize: MainAxisSize.min, children: [
+      StageSwatch(level: lvl, size: 22),
+      const SizedBox(width: 6),
+      Text(s.levelName(lvl), style: text.bodyMedium),
+    ]);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.sm),
+      child: AppTheme.largeText(context)
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              when,
+              const SizedBox(height: Space.xs),
+              Wrap(spacing: Space.md, runSpacing: Space.xs, crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [value, stage]),
+            ])
+          : Row(children: [
+              Expanded(child: when),
+              value,
+              const SizedBox(width: Space.md),
+              SizedBox(width: 112, child: stage),
+            ]),
     );
   }
 }
 
-class _LegendDot extends StatelessWidget {
-  const _LegendDot({required this.color, required this.label, this.dashed = false});
+class _LegendLine extends StatelessWidget {
+  const _LegendLine({required this.color, required this.label, this.dashed = false});
   final Color color;
   final String label;
   final bool dashed;
@@ -216,33 +219,34 @@ class _LegendDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        width: 22, height: 4,
-        decoration: BoxDecoration(color: dashed ? null : color, borderRadius: BorderRadius.circular(2)),
+      SizedBox(
+        width: 24,
+        height: 3,
         child: dashed
             ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Container(width: 8, color: color), Container(width: 8, color: color),
+                Container(width: 9, color: color), Container(width: 9, color: color),
               ])
-            : null,
+            : ColoredBox(color: color),
       ),
       const SizedBox(width: 6),
-      Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+      Text(label, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: AppTheme.ink)),
     ]);
   }
 }
 
-
-/// Observed (last 24 h, solid) + forecast (next 12 h, dashed) with the
-/// alert / warning / danger lines and a "Now" marker.
+/// Observed (last 24 h, solid navy) + predicted (next 12 h, dashed teal) with
+/// the Waspada / Amaran / Bahaya lines and a "Now" marker.
 class _ChartPainter extends CustomPainter {
-  _ChartPainter(this.p, this.station, this.s);
+  _ChartPainter(this.p, this.station, this.s, this.fontScale);
   final Prediction p;
   final Station station;
   final S s;
+  final double fontScale;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = 44.0, right = 8.0, top = 8.0, bottom = 26.0;
+    final fs = 12.5 * fontScale;
+    final left = 36 + 12 * fontScale, right = 8.0, top = 8.0, bottom = 14 + fs;
     final w = size.width - left - right, h = size.height - top - bottom;
 
     final t0 = p.basedOn.subtract(const Duration(hours: 24));
@@ -250,24 +254,25 @@ class _ChartPainter extends CustomPainter {
     final all = [...p.recent.map((e) => e.level), ...p.forecast.map((e) => e.level), p.observedLevel];
     var lo = all.reduce((a, b) => a < b ? a : b) - 0.2;
     var hi = all.reduce((a, b) => a > b ? a : b) + 0.2;
-    if (hi < station.alertLevel + 0.1) hi = station.alertLevel + 0.1; // always show the alert line
+    if (hi < station.alertLevel + 0.1) hi = station.alertLevel + 0.1; // always show the Waspada line
     if (hi - lo < 1) lo = hi - 1;
 
     double x(DateTime t) =>
         left + w * t.difference(t0).inMinutes / t1.difference(t0).inMinutes;
     double y(double v) => top + h * (1 - (v - lo) / (hi - lo));
 
-    final grid = Paint()..color = const Color(0xFFE3E8EE)..strokeWidth = 1;
-    final label = TextStyle(fontSize: 12, color: AppTheme.inkSoft.withValues(alpha: 0.9));
+    final grid = Paint()..color = AppTheme.divider..strokeWidth = 1;
+    final label = TextStyle(fontSize: fs, color: AppTheme.inkSoft);
 
     // Y grid + labels every 0.5 m
     final start = (lo * 2).ceil() / 2;
     for (var v = start; v <= hi; v += 0.5) {
       canvas.drawLine(Offset(left, y(v)), Offset(left + w, y(v)), grid);
-      _text(canvas, '${v.toStringAsFixed(1)} m', Offset(0, y(v) - 8), label);
+      _text(canvas, '${v.toStringAsFixed(1)} m', Offset(0, y(v) - fs * 0.65), label);
     }
 
-    // Threshold lines
+    // Threshold lines in the JPS colour; the label (ink, with a swatch) names
+    // the stage, so the line never relies on colour alone.
     for (final (lvl, value) in [
       (FloodLevel.alert, station.alertLevel),
       (FloodLevel.warning, station.warningLevel),
@@ -275,18 +280,23 @@ class _ChartPainter extends CustomPainter {
     ]) {
       if (value > hi || value < lo) continue;
       final style = LevelStyle.of(lvl);
-      final paint = Paint()..color = style.background..strokeWidth = 2;
-      _dashed(canvas, Offset(left, y(value)), Offset(left + w, y(value)), paint, 6, 4);
-      _text(canvas, s.levelName(lvl), Offset(left + 4, y(value) - 17),
-          TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: style.outline));
+      _dashed(canvas, Offset(left, y(value)), Offset(left + w, y(value)),
+          Paint()..color = style.background..strokeWidth = 3, 8, 4);
+      final ly = y(value) - fs - 6;
+      final sw = fs * 0.8;
+      final r = Rect.fromLTWH(left + 4, ly + (fs * 1.2 - sw) / 2, sw, sw);
+      canvas.drawRect(r, Paint()..color = style.background);
+      canvas.drawRect(r, Paint()..color = Colors.black26..style = PaintingStyle.stroke..strokeWidth = 1);
+      _text(canvas, s.levelName(lvl), Offset(r.right + 4, ly),
+          TextStyle(fontSize: fs, fontWeight: FontWeight.w600, color: AppTheme.ink));
     }
 
     // Now marker
     final xn = x(p.basedOn);
-    canvas.drawLine(Offset(xn, top), Offset(xn, top + h), Paint()..color = AppTheme.inkSoft..strokeWidth = 1.5);
-    _text(canvas, s.nowShort, Offset(xn - 12, top + h + 6), label.copyWith(fontWeight: FontWeight.w800));
+    canvas.drawLine(Offset(xn, top), Offset(xn, top + h), Paint()..color = AppTheme.inkSoft..strokeWidth = 1);
+    _text(canvas, s.nowShort, Offset(xn - fs, top + h + 6), label.copyWith(fontWeight: FontWeight.w600, color: AppTheme.ink));
     _text(canvas, '-24h', Offset(left - 6, top + h + 6), label);
-    _text(canvas, '+12h', Offset(left + w - 30, top + h + 6), label);
+    _text(canvas, '+12h', Offset(left + w - fs * 2.6, top + h + 6), label);
 
     // Observed
     if (p.recent.length > 1) {
@@ -295,18 +305,18 @@ class _ChartPainter extends CustomPainter {
         path.lineTo(x(pt.time), y(pt.level));
       }
       canvas.drawPath(path, Paint()
-        ..color = AppTheme.ink..strokeWidth = 3..style = PaintingStyle.stroke..strokeJoin = StrokeJoin.round);
+        ..color = AppTheme.ink..strokeWidth = 2.5..style = PaintingStyle.stroke..strokeJoin = StrokeJoin.round);
     }
 
-    // Forecast (dashed), starting from the last observation
-    final fc = Paint()..color = const Color(0xFF1E88E5)..strokeWidth = 3.5;
+    // Predicted (dashed), starting from the last observation
+    final fc = Paint()..color = AppTheme.forecast..strokeWidth = 3;
     var prev = Offset(xn, y(p.observedLevel));
     for (final pt in p.forecast) {
       final next = Offset(x(pt.time), y(pt.level));
       _dashed(canvas, prev, next, fc, 7, 4);
       prev = next;
     }
-    canvas.drawCircle(Offset(xn, y(p.observedLevel)), 5, Paint()..color = AppTheme.ink);
+    canvas.drawCircle(Offset(xn, y(p.observedLevel)), 4.5, Paint()..color = AppTheme.ink);
   }
 
   void _text(Canvas c, String t, Offset o, TextStyle st) {
@@ -327,5 +337,6 @@ class _ChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _ChartPainter old) => old.p != p || old.s.lang != s.lang;
+  bool shouldRepaint(covariant _ChartPainter old) =>
+      old.p != p || old.s.lang != s.lang || old.fontScale != fontScale;
 }

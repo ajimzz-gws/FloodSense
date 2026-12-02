@@ -77,8 +77,10 @@ class _MapScreenState extends State<MapScreen> {
                   point: st.location,
                   radius: st.zoneRadiusKm * 1000,
                   useRadiusInMeter: true,
-                  color: LevelStyle.of(st.level).background.withValues(alpha: 0.22),
-                  borderColor: LevelStyle.of(st.level).background,
+                  color: st.hasReading
+                      ? LevelStyle.of(st.level).background.withValues(alpha: 0.18)
+                      : AppTheme.inkSoft.withValues(alpha: 0.10),
+                  borderColor: st.hasReading ? LevelStyle.of(st.level).background : AppTheme.inkSoft,
                   borderStrokeWidth: 2,
                 ),
             ]),
@@ -98,10 +100,13 @@ class _MapScreenState extends State<MapScreen> {
                   height: 60,
                   child: Semantics(
                     button: true,
-                    label: '${st.name}, ${s.levelName(st.level)}, ${fmtMetres(st.currentLevel)}',
+                    label: st.hasReading
+                        ? '${st.shortName}, ${s.levelName(st.level)}, ${fmtMetres(st.currentLevel)}'
+                        : '${st.shortName}, ${s.noReading}',
                     child: GestureDetector(
                       onTap: () => _showStation(context, app, st),
-                      child: _StationPin(level: st.level, selected: st.id == app.myStation.id),
+                      child: _StationPin(
+                          level: st.hasReading ? st.level : null, selected: st.id == app.myStation.id),
                     ),
                   ),
                 ),
@@ -141,24 +146,35 @@ class _MapScreenState extends State<MapScreen> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              LevelChip(level: st.level, s: s, large: true),
-              const Spacer(),
-              Text(fmtMetres(st.currentLevel), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-            ]),
-            const SizedBox(height: 12),
-            Text(st.name, style: Theme.of(ctx).textTheme.headlineSmall),
+            Text(st.shortName, style: Theme.of(ctx).textTheme.headlineSmall),
             Text(
-              '${st.district} · ${st.river}'
+              '${st.river} · ${st.district}'
               '${km != null ? ' · ${km < 0.1 ? s.youAreHere : s.kmAway(km.toStringAsFixed(1))}' : ''}',
-              style: Theme.of(ctx).textTheme.bodyLarge!.copyWith(color: AppTheme.inkSoft),
+              style: Theme.of(ctx).textTheme.bodyMedium!.copyWith(color: AppTheme.inkSoft),
             ),
-            if (st.isSample) ...[const SizedBox(height: 8), InfoTag(s.sampleData)],
-            const SizedBox(height: 12),
-            Text(s.levelAdvice(st.level), style: Theme.of(ctx).textTheme.bodyLarge),
-            const SizedBox(height: 16),
+            // Full official name, for JPS officers.
+            SourceLine(s.officialName(st.name)),
+            if (st.isSample) ...[const SizedBox(height: Space.sm), InfoTag(s.sampleData)],
+            const SizedBox(height: Space.lg),
+            if (st.hasReading) ...[
+              Wrap(
+                spacing: Space.md,
+                runSpacing: Space.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  LevelChip(level: st.level, s: s, large: true),
+                  Text(fmtMetres(st.currentLevel),
+                      style: Theme.of(ctx).textTheme.headlineSmall!
+                          .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                ],
+              ),
+              const SizedBox(height: Space.md),
+              Text(s.levelAdvice(st.level), style: Theme.of(ctx).textTheme.bodyLarge),
+            ] else
+              Text(s.noReading, style: Theme.of(ctx).textTheme.bodyLarge),
+            const SizedBox(height: Space.lg),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -189,18 +205,21 @@ class _MapButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      elevation: 3,
-      borderRadius: BorderRadius.circular(28),
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: const BorderSide(color: AppTheme.border),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(Radii.md),
         onTap: onTap,
         child: Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: Space.md),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 24, color: AppTheme.primary),
-            const SizedBox(width: 8),
-            Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.ink)),
+            Icon(icon, size: 22, color: AppTheme.ink),
+            const SizedBox(width: Space.sm),
+            Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.ink)),
           ]),
         ),
       ),
@@ -210,20 +229,23 @@ class _MapButton extends StatelessWidget {
 
 class _StationPin extends StatelessWidget {
   const _StationPin({required this.level, required this.selected});
-  final FloodLevel level;
+
+  /// Null when the station has no reading yet (white pin, no stage).
+  final FloodLevel? level;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    final st = LevelStyle.of(level);
+    final l = level;
+    final st = l == null ? null : LevelStyle.of(l);
     return Container(
       decoration: BoxDecoration(
-        color: st.background,
+        color: st?.background ?? Colors.white,
         shape: BoxShape.circle,
-        border: Border.all(color: selected ? AppTheme.ink : Colors.white, width: selected ? 5 : 3),
-        boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black38, offset: Offset(0, 2))],
+        border: Border.all(color: selected ? AppTheme.ink : Colors.white, width: selected ? 4 : 3),
+        boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.black26, offset: Offset(0, 1))],
       ),
-      child: Icon(st.icon, color: st.foreground, size: 30),
+      child: Icon(st?.icon ?? Icons.sensors_off_rounded, color: st?.foreground ?? AppTheme.inkSoft, size: 28),
     );
   }
 }
@@ -237,18 +259,18 @@ class _UserPin extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(color: AppTheme.ink, borderRadius: BorderRadius.circular(6)),
-        child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+        decoration: BoxDecoration(color: AppTheme.ink, borderRadius: BorderRadius.circular(Radii.sm)),
+        child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
       ),
       const SizedBox(height: 2),
       Container(
         width: 26,
         height: 26,
         decoration: BoxDecoration(
-          color: const Color(0xFF2979FF),
+          color: AppTheme.ink, // not a stage colour
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 4),
-          boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black38)],
+          boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.black26)],
         ),
       ),
     ]);
@@ -267,7 +289,7 @@ class _Legend extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(s.legend, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(s.legend, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(width: 24),
             const Icon(Icons.close_rounded, size: 24, color: AppTheme.inkSoft),
           ]),
@@ -276,14 +298,9 @@ class _Legend extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(color: LevelStyle.of(l).background, shape: BoxShape.circle),
-                  child: Icon(LevelStyle.of(l).icon, size: 16, color: LevelStyle.of(l).foreground),
-                ),
-                const SizedBox(width: 8),
-                Text(s.levelName(l), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                StageSwatch(level: l, size: 24),
+                const SizedBox(width: Space.sm),
+                Text(s.levelName(l), style: const TextStyle(fontSize: 16)),
               ]),
             ),
           const SizedBox(height: 4),
@@ -297,7 +314,7 @@ class _Legend extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text('${s.alertZone} (5 km)', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            Text('${s.alertZone} (5 km)', style: const TextStyle(fontSize: 14)),
           ]),
         ]),
       ),

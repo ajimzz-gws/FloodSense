@@ -166,17 +166,17 @@ class _DemoBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
           child: Row(children: [
-            const Icon(Icons.science_rounded, color: Colors.white, size: 26),
+            const Icon(Icons.science_rounded, color: Colors.white, size: 24),
             const SizedBox(width: 10),
             Expanded(
               child: Text(s.demoBanner,
-                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
             ),
             TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: Colors.white,
                 minimumSize: const Size(0, 48),
-                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, decoration: TextDecoration.underline),
+                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
               ),
               onPressed: onTurnOff,
               child: Text(s.demoTurnOff),

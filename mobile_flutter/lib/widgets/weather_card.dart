@@ -34,14 +34,14 @@ class _WeatherCardState extends State<WeatherCard> {
     Widget body;
     if (result == null && loading) {
       body = Row(children: [
-        const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
-        const SizedBox(width: 14),
-        Text(s.weatherLoading, style: text.bodyLarge),
+        const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+        const SizedBox(width: Space.md),
+        Expanded(child: Text(s.weatherLoading, style: text.bodyLarge)),
       ]);
     } else if (result == null) {
       body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(failed ? s.weatherFailed : s.weatherLoading, style: text.bodyLarge),
-        const SizedBox(height: 10),
+        const SizedBox(height: Space.sm),
         OutlinedButton.icon(
           onPressed: () => app.loadForecast(force: true),
           icon: const Icon(Icons.refresh_rounded),
@@ -57,23 +57,19 @@ class _WeatherCardState extends State<WeatherCard> {
       );
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Icon(Icons.cloud_rounded, size: 26, color: AppTheme.primary),
-            const SizedBox(width: 8),
-            Expanded(child: Text(s.weatherTitle, style: text.titleLarge)),
-            // Refresh is pull-down on the whole Home page; just show progress.
-            if (result != null && loading)
-              const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
-          ]),
-          Text(s.metSource(st.district), style: text.bodySmall),
-          const SizedBox(height: 12),
-          body,
-        ]),
-      ),
+    return Section(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SectionHeader(
+          s.weatherTitle,
+          // Refresh is pull-down on the whole Home page; just show progress.
+          trailing: result != null && loading
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : null,
+        ),
+        SourceLine(s.metSource(st.district)),
+        const SizedBox(height: Space.md),
+        body,
+      ]),
     );
   }
 }
@@ -96,14 +92,11 @@ class _Forecast extends StatelessWidget {
     final heavyToday = today.severity == RainSeverity.heavy;
     final heavySoon = days.skip(1).take(3).any((d) => d.severity == RainSeverity.heavy);
 
+    final large = AppTheme.largeText(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (result.fromCache) ...[
-        NoteBox(
-          icon: Icons.cloud_off_rounded,
-          color: const Color(0xFFECEFF1),
-          text: s.offlineForecast(fmtDateTime(result.fetchedAt)),
-        ),
-        const SizedBox(height: 10),
+        NoteBox(icon: Icons.cloud_off_rounded, text: s.offlineForecast(fmtDateTime(result.fetchedAt))),
+        const SizedBox(height: Space.md),
       ],
 
       // ---- Today ----
@@ -111,76 +104,66 @@ class _Forecast extends StatelessWidget {
         container: true,
         label: '${s.today}. ${_t(today.summary)}. ${today.minTemp} to ${today.maxTemp} °C',
         child: ExcludeSemantics(
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8F0FB),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(weatherIconOf(today.summary), size: 56, color: AppTheme.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${s.today} · ${s.weekday(today.date)}, ${s.shortDate(today.date)}',
-                        style: text.bodyMedium!.copyWith(fontWeight: FontWeight.w700, color: AppTheme.inkSoft)),
-                    Text(_t(today.summary), style: text.titleLarge),
-                    if (today.summaryWhen.isNotEmpty)
-                      Text(s.forecastText(today.summaryWhen, translateWhen), style: text.bodyMedium),
-                  ]),
-                ),
-              ]),
-              const SizedBox(height: 8),
-              Row(children: [
-                const Icon(Icons.thermostat_rounded, size: 26, color: AppTheme.ink),
-                const SizedBox(width: 4),
-                Text('${today.minTemp}° – ${today.maxTemp}°C',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-              ]),
-              const SizedBox(height: 10),
-              _PeriodRow(label: s.morning, ms: today.morning, translate: _t),
-              _PeriodRow(label: s.afternoon, ms: today.afternoon, translate: _t),
-              _PeriodRow(label: s.night, ms: today.night, translate: _t),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${s.today} · ${s.weekday(today.date)}, ${s.shortDate(today.date)}', style: text.titleSmall),
+            const SizedBox(height: Space.xs),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(weatherIconOf(today.summary), size: 40, color: AppTheme.ink),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_t(today.summary), style: text.titleMedium),
+                  if (today.summaryWhen.isNotEmpty)
+                    Text(s.forecastText(today.summaryWhen, translateWhen), style: text.bodyMedium),
+                  Text('${today.minTemp}° – ${today.maxTemp}°C',
+                      style: text.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+                ]),
+              ),
             ]),
-          ),
+            const SizedBox(height: Space.sm),
+            _PeriodRow(label: s.morning, ms: today.morning, translate: _t),
+            _PeriodRow(label: s.afternoon, ms: today.afternoon, translate: _t),
+            _PeriodRow(label: s.night, ms: today.night, translate: _t),
+          ]),
         ),
       ),
 
       // ---- Flood-relevant rain note ----
       if (heavyToday || heavySoon) ...[
-        const SizedBox(height: 10),
+        const SizedBox(height: Space.md),
         NoteBox(
           icon: Icons.water_drop_rounded,
-          color: const Color(0xFFFFF3CD),
+          strong: true,
           text: heavyToday ? s.rainNoteToday : s.rainNoteSoon,
         ),
       ],
 
       // ---- Next days ----
       if (rest.isNotEmpty) ...[
-        const SizedBox(height: 14),
-        Text(s.nextDays, style: text.titleMedium),
-        const SizedBox(height: 6),
-        for (final d in rest) _DayRow(day: d, s: s, translate: _t),
+        const SizedBox(height: Space.lg),
+        Text(s.nextDays, style: text.titleSmall),
+        for (final d in rest) ...[
+          _DayRow(day: d, s: s, translate: _t, large: large),
+          if (d != rest.last) const Divider(),
+        ],
         if (days.length > 4)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
               onPressed: onToggle,
-              icon: Icon(expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 28),
-              label: Text(expanded ? s.showFewerDays : s.showAllDays,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              icon: Icon(expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 24),
+              label: Text(expanded ? s.showFewerDays : s.showAllDays),
             ),
           ),
       ],
-      const SizedBox(height: 4),
-      Text('${s.updated}: ${fmtDateTime(result.fetchedAt)}', style: text.bodySmall),
+      const SizedBox(height: Space.xs),
+      SourceLine('${s.updated}: ${fmtDateTime(result.fetchedAt)}'),
     ]);
   }
 }
 
+/// One part of today: label above the forecast, so long words and large
+/// text never collide with a fixed-width column.
 class _PeriodRow extends StatelessWidget {
   const _PeriodRow({required this.label, required this.ms, required this.translate});
   final String label;
@@ -190,48 +173,59 @@ class _PeriodRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (ms.isEmpty) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: Space.xs),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: 100,
-          child: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(weatherIconOf(ms), size: 22, color: AppTheme.inkSoft),
         ),
-        Icon(weatherIconOf(ms), size: 22, color: AppTheme.primary),
-        const SizedBox(width: 6),
-        Expanded(child: Text(translate(ms), style: const TextStyle(fontSize: 16))),
+        const SizedBox(width: Space.md),
+        Expanded(
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(text: '$label  ', style: const TextStyle(fontWeight: FontWeight.w600)),
+              TextSpan(text: translate(ms)),
+            ]),
+            style: text.bodyMedium,
+          ),
+        ),
       ]),
     );
   }
 }
 
 class _DayRow extends StatelessWidget {
-  const _DayRow({required this.day, required this.s, required this.translate});
+  const _DayRow({required this.day, required this.s, required this.translate, required this.large});
   final ForecastDay day;
   final S s;
   final String Function(String) translate;
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE3E8EE))),
-      ),
-      child: Row(children: [
-        SizedBox(
-          width: 82,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.weekday(day.date), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            Text(s.shortDate(day.date), style: const TextStyle(fontSize: 14, color: AppTheme.inkSoft)),
-          ]),
-        ),
-        Icon(weatherIconOf(day.summary), size: 30, color: AppTheme.primary),
-        const SizedBox(width: 10),
-        Expanded(child: Text(translate(day.summary), style: const TextStyle(fontSize: 16))),
-        const SizedBox(width: 8),
-        Text('${day.minTemp}–${day.maxTemp}°',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+    final text = Theme.of(context).textTheme;
+    final date = Text.rich(TextSpan(children: [
+      TextSpan(text: s.weekday(day.date), style: const TextStyle(fontWeight: FontWeight.w600)),
+      TextSpan(text: '  ${s.shortDate(day.date)}', style: text.bodySmall),
+    ]), style: text.bodyLarge);
+    final temp = Text('${day.minTemp}–${day.maxTemp}°',
+        style: text.bodyLarge!.copyWith(fontWeight: FontWeight.w600));
+    final summary = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(weatherIconOf(day.summary), size: 24, color: AppTheme.inkSoft),
+      const SizedBox(width: Space.sm),
+      Expanded(child: Text(translate(day.summary), style: text.bodyMedium)),
+    ]);
+
+    // Date and temperature on one line, the forecast under it. Fits any text
+    // size without fixed column widths.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Expanded(child: date), temp]),
+        SizedBox(height: large ? Space.xs : 2),
+        summary,
       ]),
     );
   }

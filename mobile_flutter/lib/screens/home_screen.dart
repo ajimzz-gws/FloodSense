@@ -12,8 +12,11 @@ import '../widgets/forecast_card.dart';
 import '../widgets/level_widgets.dart';
 import '../widgets/weather_card.dart';
 
+/// A live reading older than this gets a prominent warning on Home.
+const _staleReadingHours = 3;
+
 /// Home, ordered by what matters most in a flood:
-///   1. status + what to do (one card)   2. am I affected (one line)
+///   1. status + what to do (one block)   2. am I affected (one line)
 ///   3. river forecast   4. weather   5. level details (folded)
 /// Pull down anywhere to refresh. Demo mode lives in Settings.
 class HomeScreen extends StatefulWidget {
@@ -33,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = app.s;
     final st = app.myStation;
     final text = Theme.of(context).textTheme;
+    final hasReading = st.hasReading;
 
     return Scaffold(
       appBar: AppBar(title: const Text('FloodSense')),
@@ -40,81 +44,69 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: app.refreshAll,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xl),
           children: [
-            // ---- Station header (with Change station right here) ----
-            Text(s.myStation.toUpperCase(),
-                style: text.bodySmall!.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1)),
-            const SizedBox(height: 4),
-            Text(st.name, style: text.headlineSmall),
-            Text('${st.river} · ${st.district}',
-                style: text.bodyMedium!.copyWith(color: AppTheme.inkSoft)),
-            Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+            // ---- Location: the place name people know, river underneath ----
+            Text(s.myStation, style: text.titleSmall),
+            const SizedBox(height: 2),
+            Text(st.shortName, style: text.headlineMedium),
+            Text('${st.river} · ${st.district}', style: text.bodyMedium!.copyWith(color: AppTheme.inkSoft)),
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.sm, children: [
               TextButton.icon(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                ),
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: Space.xs)),
                 onPressed: widget.onChangeStation,
-                icon: const Icon(Icons.swap_horiz_rounded, size: 24),
-                label: Text(s.changeStation,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                icon: const Icon(Icons.swap_horiz_rounded, size: 22),
+                label: Text(s.changeStation),
               ),
               if (st.isSample) InfoTag(s.sampleData),
             ]),
-            const SizedBox(height: 6),
+            const SizedBox(height: Space.xs),
 
             // ---- 1. Status + what to do ----
-            _StatusCard(station: st, s: s),
-            const SizedBox(height: 10),
+            hasReading
+                ? _StatusCard(station: st, s: s)
+                : _NoReadingCard(s: s, loading: app.predictionLoading(st)),
+            const SizedBox(height: Space.md),
 
             // ---- 2. Am I affected? ----
             _AreaLine(app: app),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.md),
 
             // ---- 3. LSTM river level forecast (live stations) ----
             if (st.liveForecast) ...[
               ForecastCard(app: app, station: st),
-              const SizedBox(height: 12),
+              const SizedBox(height: Space.md),
             ],
 
             // ---- 4. Weather (MET Malaysia) ----
             WeatherCard(app: app, station: st),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.md),
 
             // ---- 5. Level details: gauge always, table on demand ----
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    const Icon(Icons.water_rounded, size: 26, color: AppTheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(s.levelsTitle, style: text.titleLarge)),
-                  ]),
-                  const SizedBox(height: 12),
+            Section(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SectionHeader(s.levelsTitle),
+                SourceLine(s.officialName(st.name)),
+                const SizedBox(height: Space.md),
+                if (hasReading) ...[
                   LevelGauge(station: st, s: s),
-                  if (_showLevels) ...[
-                    const SizedBox(height: 14),
-                    ThresholdTable(station: st, s: s),
-                  ],
+                  const SizedBox(height: Space.sm),
+                ],
+                if (_showLevels || !hasReading) ...[
+                  const SizedBox(height: Space.sm),
+                  ThresholdTable(station: st, s: s),
+                ],
+                if (hasReading)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
-                      style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                       onPressed: () => setState(() => _showLevels = !_showLevels),
-                      icon: Icon(_showLevels ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                          size: 28),
-                      label: Text(_showLevels ? s.hideLevels : s.showLevels,
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                      icon: Icon(_showLevels ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 24),
+                      label: Text(_showLevels ? s.hideLevels : s.showLevels),
                     ),
                   ),
-                ]),
-              ),
+              ]),
             ),
-            const SizedBox(height: 16),
-            Text(st.liveForecast && st.hasLiveReading ? s.sourceLive : s.dataSource,
-                style: text.bodySmall, textAlign: TextAlign.center),
           ],
         ),
       ),
@@ -122,8 +114,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// The level, the stage, WHEN it was read, and what to do - in one card, so
-/// the instruction is never more than a glance away from the alert.
+/// The level, the stage, WHEN and WHERE it was read, and what to do, in one
+/// block, so the instruction is never more than a glance away from the stage.
 class _StatusCard extends StatelessWidget {
   const _StatusCard({required this.station, required this.s});
   final Station station;
@@ -134,79 +126,107 @@ class _StatusCard extends StatelessWidget {
     final st = station;
     final level = st.level;
     final style = LevelStyle.of(level);
-    final fg = style.foreground;
+    final text = Theme.of(context).textTheme;
+    final nowMyt = myt(DateTime.now().toUtc()); // not the phone's own zone
 
     final String when;
+    final IconData whenIcon;
     if (st.isDemoValue) {
       when = s.demoValueNote;
+      whenIcon = Icons.tune_rounded;
     } else if (st.hasLiveReading) {
       final t = st.updatedAt; // Malaysian time
-      final today = myt(DateTime.now().toUtc()); // not the phone's own zone
-      final sameDay = t.year == today.year && t.month == today.month && t.day == today.day;
-      when = s.liveAsOf(sameDay ? fmtTime(t) : fmtDateTime(t));
+      final sameDay = t.year == nowMyt.year && t.month == nowMyt.month && t.day == nowMyt.day;
+      when = s.observedBy(sameDay ? fmtTime(t) : fmtDateTime(t));
+      whenIcon = Icons.sensors_rounded;
     } else {
       when = s.readingOf(fmtDateTime(st.updatedAt));
+      whenIcon = Icons.schedule_rounded;
     }
+    final ageH = nowMyt.difference(st.updatedAt).inMinutes / 60;
+    final stale = st.hasLiveReading && !st.isDemoValue && ageH > _staleReadingHours;
 
     return Semantics(
       container: true,
       label: '${s.levelName(level)}. ${s.waterLevel} ${fmtMetres(st.currentLevel)}. $when. '
+          '${stale ? '${s.readingStale(ageH.floor())} ' : ''}'
           '${s.whatToDo}: ${s.levelAdvice(level)}',
       child: ExcludeSemantics(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 400),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: style.background, borderRadius: BorderRadius.circular(24)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(style.icon, size: 64, color: fg),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(s.levelName(level).toUpperCase(),
-                    style: TextStyle(color: fg, fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 1)),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(
-                child: Text(s.waterLevel,
-                    style: TextStyle(color: fg, fontSize: 20, fontWeight: FontWeight.w600)),
-              ),
-              Text(fmtMetres(st.currentLevel),
-                  style: TextStyle(color: fg, fontSize: 40, fontWeight: FontWeight.w900)),
-            ]),
-            Row(children: [
-              Icon(st.isDemoValue
-                      ? Icons.tune_rounded
-                      : (st.hasLiveReading ? Icons.sensors_rounded : Icons.schedule_rounded),
-                  size: 18, color: fg),
-              const SizedBox(width: 6),
-              Text(when, style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 14),
-            // What to do, on a white panel so it reads clearly on any colour.
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.directions_run_rounded, size: 28, color: AppTheme.ink),
-                const SizedBox(width: 10),
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // Stage band: the classification, in the JPS colour.
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              color: style.background,
+              padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+              child: Row(children: [
+                Icon(style.icon, size: 32, color: style.foreground),
+                const SizedBox(width: Space.md),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(s.whatToDo,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.inkSoft)),
-                    const SizedBox(height: 2),
-                    Text(s.levelAdvice(level),
-                        style: const TextStyle(fontSize: 20, height: 1.35, color: AppTheme.ink,
-                            fontWeight: FontWeight.w600)),
-                  ]),
+                  child: Text(s.levelName(level),
+                      style: TextStyle(color: style.foreground, fontSize: 26, fontWeight: FontWeight.w700)),
                 ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(Space.lg),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: Space.md,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(s.waterLevel, style: text.bodyLarge!.copyWith(color: AppTheme.inkSoft)),
+                    ),
+                    Text(fmtMetres(st.currentLevel),
+                        style: text.displaySmall!.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                  ],
+                ),
+                const SizedBox(height: Space.xs),
+                SourceLine(when, icon: whenIcon),
+                if (stale) ...[
+                  const SizedBox(height: Space.md),
+                  NoteBox(icon: Icons.history_rounded, strong: true, text: s.readingStale(ageH.floor())),
+                ],
+                const Padding(padding: EdgeInsets.symmetric(vertical: Space.md), child: Divider()),
+                Text(s.whatToDo, style: text.titleSmall),
+                const SizedBox(height: Space.xs),
+                Text(s.levelAdvice(level), style: text.bodyLarge!.copyWith(fontWeight: FontWeight.w500)),
               ]),
             ),
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// A live station before its first reading: say so, show no stage or level.
+class _NoReadingCard extends StatelessWidget {
+  const _NoReadingCard({required this.s, required this.loading});
+  final S s;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Section(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          loading
+              ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
+              : const Icon(Icons.sensors_off_rounded, size: 26, color: AppTheme.inkSoft),
+          const SizedBox(width: Space.md),
+          Expanded(child: Text(s.noReading, style: text.titleLarge)),
+        ]),
+        const SizedBox(height: Space.sm),
+        Text(s.noReadingBody, style: text.bodyMedium),
+        const SizedBox(height: Space.sm),
+        SourceLine(s.sourceJps),
+      ]),
     );
   }
 }
@@ -223,38 +243,43 @@ class _AreaLine extends StatelessWidget {
     final r = st.zoneRadiusKm.toStringAsFixed(0);
 
     String msg;
-    var icon = Icons.my_location_rounded;
-    var tint = const Color(0xFFE8F0FB);
+    Widget lead = const Icon(Icons.my_location_rounded, size: 24, color: AppTheme.ink);
+    var emphasis = false;
     final d = app.distanceKm(st);
     final located = app.pretendAtStationId != null || app.locationStatus == LocationStatus.on;
 
     if (!located || d == null) {
       msg = app.locationStatus == LocationStatus.waiting ? s.locationWaiting : s.locationOff;
-      icon = Icons.location_disabled_rounded;
-      tint = const Color(0xFFECEFF1);
+      lead = const Icon(Icons.location_disabled_rounded, size: 24, color: AppTheme.inkSoft);
     } else {
       final inZone = app.isInZone(st);
       msg = d < 0.1
           ? s.atStation(r)
           : (inZone ? s.inZone(d.toStringAsFixed(1), r) : s.outZone(d.toStringAsFixed(1), r));
       if (app.pretendAtStationId != null) msg = '${s.pretendingHere} $msg';
-      if (inZone && st.level >= FloodLevel.alert) {
-        icon = Icons.warning_amber_rounded;
-        tint = LevelStyle.of(st.level).background.withValues(alpha: 0.22);
+      if (inZone && st.hasReading && st.level >= FloodLevel.alert) {
+        lead = StageSwatch(level: st.level, size: 26);
+        emphasis = true;
       } else if (inZone) {
-        icon = Icons.place_rounded;
+        lead = const Icon(Icons.place_rounded, size: 24, color: AppTheme.ink);
       } else {
-        icon = Icons.check_circle_outline_rounded;
+        lead = const Icon(Icons.check_circle_outline_rounded, size: 24, color: AppTheme.ink);
       }
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(16)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.xs),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 26, color: AppTheme.ink),
-        const SizedBox(width: 10),
-        Expanded(child: Text(msg, style: const TextStyle(fontSize: 17, height: 1.35, color: AppTheme.ink))),
+        lead,
+        const SizedBox(width: Space.md),
+        Expanded(
+          child: Text(msg,
+              style: TextStyle(
+                  fontSize: 16,
+                  height: 1.4,
+                  color: AppTheme.ink,
+                  fontWeight: emphasis ? FontWeight.w600 : FontWeight.w400)),
+        ),
       ]),
     );
   }

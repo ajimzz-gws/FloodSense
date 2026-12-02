@@ -393,7 +393,7 @@ class AppState extends ChangeNotifier {
       id: notificationId(st),
       level: lvl,
       title: '${s.levelName(lvl).toUpperCase()}: ${st.shortName}',
-      body: '$demo${s.levelAdvice(lvl)}\n${s.alertBody(st.name, s.levelName(lvl), metres)}',
+      body: '$demo${s.levelAdvice(lvl)}\n${s.alertBody(st.shortName, s.levelName(lvl), metres)}',
       color: LevelStyle.of(lvl).background,
     );
     _pendingAlert = AlertEvent(st, lvl, st.currentLevel, demo: _demoMode);

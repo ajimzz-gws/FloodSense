@@ -43,15 +43,15 @@ class _DemoScreenState extends State<DemoScreen> {
             initialValue: _stationId,
             isExpanded: true,
             itemHeight: 64,
-            style: const TextStyle(fontSize: 18, color: AppTheme.ink, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 18, color: AppTheme.ink),
             decoration: InputDecoration(
               filled: true,
               fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.md)),
             ),
             items: [
               for (final x in app.stations)
-                DropdownMenuItem(value: x.id, child: Text(x.name, overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(value: x.id, child: Text(x.shortName, overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) {
               if (v == null) return;
@@ -70,7 +70,8 @@ class _DemoScreenState extends State<DemoScreen> {
                   LevelChip(level: st.level, s: s, large: true),
                   const Spacer(),
                   Text(fmtMetres(st.currentLevel),
-                      style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900)),
+                      style: Theme.of(context).textTheme.headlineMedium!
+                          .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                 ]),
                 const SizedBox(height: 12),
                 LevelGauge(station: st, s: s),
@@ -131,7 +132,7 @@ class _DemoScreenState extends State<DemoScreen> {
                   width: double.infinity,
                   child: running
                       ? FilledButton.icon(
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF424242)),
+                          style: FilledButton.styleFrom(backgroundColor: AppTheme.inkSoft),
                           onPressed: app.stopScenario,
                           icon: const Icon(Icons.stop_rounded, size: 28),
                           label: Text(s.stopScenario),
@@ -195,14 +196,14 @@ class _LevelButton extends StatelessWidget {
       selected: active,
       child: Material(
         color: onTap == null ? st.background.withValues(alpha: 0.4) : st.background,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Radii.md),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Radii.md),
           onTap: onTap,
           child: Container(
             decoration: active
                 ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Radii.md),
                     border: Border.all(color: AppTheme.ink, width: 4),
                   )
                 : null,
@@ -215,7 +216,7 @@ class _LevelButton extends StatelessWidget {
                   Text(label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: st.foreground, fontSize: 18, fontWeight: FontWeight.w900)),
+                      style: TextStyle(color: st.foreground, fontSize: 18, fontWeight: FontWeight.w700)),
                   Text(value,
                       maxLines: 1,
                       style: TextStyle(color: st.foreground, fontSize: 14, fontWeight: FontWeight.w600)),
@@ -274,7 +275,7 @@ class _TestAlertCardState extends State<_TestAlertCard> {
               liveRegion: true,
               child: NoteBox(
                 icon: Icons.timer_rounded,
-                color: const Color(0xFFEDE7F6),
+                color: AppTheme.demoTint,
                 text: s.testAlertCountdown(left),
               ),
             )

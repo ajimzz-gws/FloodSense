@@ -86,6 +86,11 @@ class Station {
 
   bool get isDemoValue => currentLevel != realLevel;
 
+  /// False for a live station whose first live reading has not arrived: its
+  /// level and time are placeholders and must never be shown as a reading.
+  /// (A demo value set by hand counts; it is labelled as such.)
+  bool get hasReading => !live || hasLiveReading || isDemoValue;
+
   FloodLevel get level => classify(currentLevel);
 
   /// Map a water level to a status. A level at or above a threshold

@@ -171,6 +171,13 @@ treat the station notes as a first guess.
 
 ## App conventions (`mobile_flutter/`)
 
+- Stage colours are the official JPS values in `JpsStage` (`lib/theme/app_theme.dart`):
+  Bahaya `#C00F0C`, Amaran `#DE6408`, Waspada `#F4E119`, Normal `#28C6E4`. Never change or
+  approximate them, use them only for stages, and never as text colour (text sits on them, dark
+  except on Bahaya, or next to a `StageSwatch`). Use the `Space` / `Radii` tokens and the shared
+  widgets in `lib/widgets/level_widgets.dart`. Every data block carries a `SourceLine`; predictions
+  are always labelled as predictions. Never show a live station's placeholder values
+  (`Station.hasReading`).
 - Every stage is shown as colour + icon + word (never colour alone); all user
   text lives in `lib/l10n/strings.dart` in BOTH English and Bahasa Melayu, using
   the JPS stage names (Normal / Waspada / Amaran / Bahaya).

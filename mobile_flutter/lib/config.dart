@@ -5,6 +5,10 @@
 /// predictions and readings: row level security blocks every write. The secret
 /// service_role key stays on the forecasting laptop (model/.env).
 class AppConfig {
+  /// Shown in Settings > About. Keep in step with `version:` in pubspec.yaml
+  /// (no package_info dependency just for this).
+  static const appVersion = '1.0.0';
+
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 

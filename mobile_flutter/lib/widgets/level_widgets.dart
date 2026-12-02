@@ -13,7 +13,9 @@ String fmtDateTime(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year} ${f
 
 String fmtTime(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
 
-/// Small pill: icon + level word on the level colour.
+const _tabular = [FontFeature.tabularFigures()];
+
+/// Stage badge: icon + stage word on the JPS stage colour.
 class LevelChip extends StatelessWidget {
   const LevelChip({super.key, required this.level, required this.s, this.large = false});
   final FloodLevel level;
@@ -24,18 +26,20 @@ class LevelChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = LevelStyle.of(level);
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: large ? 16 : 12, vertical: large ? 8 : 6),
-      decoration: BoxDecoration(color: st.background, borderRadius: BorderRadius.circular(40)),
+      padding: EdgeInsets.symmetric(horizontal: large ? 12 : 8, vertical: large ? 6 : 4),
+      decoration: BoxDecoration(
+        color: st.background,
+        borderRadius: BorderRadius.circular(Radii.sm),
+        // Keeps the pale stages (Waspada, Normal) visible on white.
+        border: Border.all(color: Colors.black.withValues(alpha: 0.18)),
+      ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(st.icon, color: st.foreground, size: large ? 24 : 20),
+        Icon(st.icon, color: st.foreground, size: large ? 22 : 18),
         const SizedBox(width: 6),
-        Text(
-          s.levelName(level).toUpperCase(),
-          style: TextStyle(
-            color: st.foreground,
-            fontWeight: FontWeight.w800,
-            fontSize: large ? 18 : 15,
-            letterSpacing: 0.8,
+        Flexible(
+          child: Text(
+            s.levelName(level),
+            style: TextStyle(color: st.foreground, fontWeight: FontWeight.w600, fontSize: large ? 18 : 15),
           ),
         ),
       ]),
@@ -43,7 +47,80 @@ class LevelChip extends StatelessWidget {
   }
 }
 
-/// Grey outlined tag, e.g. "Sample data".
+/// Square stage marker (colour + icon) to sit next to ink text.
+class StageSwatch extends StatelessWidget {
+  const StageSwatch({super.key, required this.level, this.size = 28});
+  final FloodLevel level;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = LevelStyle.of(level);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: st.background,
+        borderRadius: BorderRadius.circular(Radii.sm),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.18)),
+      ),
+      child: Icon(st.icon, color: st.foreground, size: size * 0.64),
+    );
+  }
+}
+
+/// A white section with a hairline border. Home and Settings group content in
+/// these; inside a section, use dividers rather than nested boxes.
+class Section extends StatelessWidget {
+  const Section({super.key, required this.child, this.padding = const EdgeInsets.all(Space.lg)});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  // semanticContainer: false keeps each row its own TalkBack node; a Card
+  // otherwise merges everything inside it into one.
+  Widget build(BuildContext context) =>
+      Card(semanticContainer: false, child: Padding(padding: padding, child: child));
+}
+
+/// Section title, optional trailing widget (progress, action).
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.title, {super.key, this.trailing});
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+      ?trailing,
+    ]);
+  }
+}
+
+/// Small grey line under a section title or value: where the data comes from
+/// and when. Every data block carries one.
+class SourceLine extends StatelessWidget {
+  const SourceLine(this.text, {super.key, this.icon});
+  final String text;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    if (icon == null) return Text(text, style: style);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 1),
+        child: Icon(icon, size: 16, color: AppTheme.inkSoft),
+      ),
+      const SizedBox(width: Space.xs),
+      Expanded(child: Text(text, style: style)),
+    ]);
+  }
+}
+
+/// Small grey outlined tag, e.g. "Sample data".
 class InfoTag extends StatelessWidget {
   const InfoTag(this.text, {super.key, this.icon = Icons.info_outline});
   final String text;
@@ -52,15 +129,18 @@ class InfoTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 2),
       decoration: BoxDecoration(
-        border: Border.all(color: AppTheme.inkSoft),
-        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppTheme.border),
+        borderRadius: BorderRadius.circular(Radii.sm),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 18, color: AppTheme.inkSoft),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.inkSoft)),
+        Icon(icon, size: 16, color: AppTheme.inkSoft),
+        const SizedBox(width: Space.xs),
+        Flexible(
+          child: Text(text,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.inkSoft)),
+        ),
       ]),
     );
   }
@@ -74,18 +154,18 @@ class DemoTagChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 6),
       decoration: BoxDecoration(
         color: AppTheme.demo,
         border: Border.all(color: Colors.white, width: 2),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Radii.md),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.science_rounded, size: 22, color: Colors.white),
+        const Icon(Icons.science_rounded, size: 20, color: Colors.white),
         const SizedBox(width: 6),
         Flexible(
           child: Text(label,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
         ),
       ]),
     );
@@ -111,6 +191,12 @@ class LevelGauge extends StatelessWidget {
       (st.warningLevel, st.dangerLevel, FloodLevel.warning),
       (st.dangerLevel, hi, FloodLevel.danger),
     ];
+    final labelStyle = TextStyle(
+      color: Colors.white,
+      fontWeight: FontWeight.w600,
+      fontSize: MediaQuery.textScalerOf(context).scale(14).clamp(14.0, 20.0),
+      fontFeatures: _tabular,
+    );
 
     return Semantics(
       label: '${s.waterLevel} ${fmtMetres(st.currentLevel)}, ${s.levelName(st.level)}',
@@ -118,42 +204,37 @@ class LevelGauge extends StatelessWidget {
         child: LayoutBuilder(builder: (context, c) {
           final w = c.maxWidth;
           final x = frac(st.currentLevel) * w;
-          final labelW = 92.0;
-          final labelLeft = (x - labelW / 2).clamp(0.0, w - labelW);
+          final labelH = labelStyle.fontSize! * 1.6;
+          final labelW = labelStyle.fontSize! * 6;
+          final labelLeft = (x - labelW / 2).clamp(0.0, (w - labelW).clamp(0.0, w));
+          final barTop = labelH + 14;
           return SizedBox(
-            height: 78,
+            height: barTop + 24,
             child: Stack(clipBehavior: Clip.none, children: [
-              // "NOW" label + arrow
               Positioned(
                 left: labelLeft,
                 top: 0,
                 width: labelW,
+                height: labelH,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppTheme.ink,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    fmtMetres(st.currentLevel),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
-                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: AppTheme.ink, borderRadius: BorderRadius.circular(Radii.sm)),
+                  child: Text(fmtMetres(st.currentLevel),
+                      textScaler: TextScaler.noScaling, style: labelStyle, maxLines: 1),
                 ),
               ),
               Positioned(
                 left: x - 12,
-                top: 24,
+                top: labelH - 6,
                 child: const Icon(Icons.arrow_drop_down, size: 24, color: AppTheme.ink),
               ),
-              // Coloured bar
               Positioned(
                 left: 0,
                 right: 0,
-                top: 44,
-                height: 26,
+                top: barTop,
+                height: 16,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(Radii.sm),
                   child: Row(children: [
                     for (final (a, b, l) in segments)
                       Expanded(
@@ -163,12 +244,11 @@ class LevelGauge extends StatelessWidget {
                   ]),
                 ),
               ),
-              // Current-level line through the bar
               Positioned(
                 left: x - 2,
-                top: 40,
+                top: barTop - 4,
                 width: 4,
-                height: 34,
+                height: 24,
                 child: Container(
                   decoration: BoxDecoration(
                     color: AppTheme.ink,
@@ -184,7 +264,7 @@ class LevelGauge extends StatelessWidget {
   }
 }
 
-/// Table of thresholds, highest first, with the current row highlighted.
+/// Table of thresholds, highest first, with the current row marked.
 class ThresholdTable extends StatelessWidget {
   const ThresholdTable({super.key, required this.station, required this.s});
   final Station station;
@@ -193,74 +273,78 @@ class ThresholdTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = station.level;
+    final rows = FloodLevel.values.reversed.toList();
     return Column(children: [
-      for (final l in FloodLevel.values.reversed)
+      for (final l in rows) ...[
         Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: l == current ? LevelStyle.of(l).tint : null,
-            border: Border.all(
-              color: l == current ? LevelStyle.of(l).outline : const Color(0xFFDCE3EA),
-              width: l == current ? 2.5 : 1,
-            ),
-            borderRadius: BorderRadius.circular(12),
-          ),
+          color: l == current ? AppTheme.note : null,
+          padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.sm),
           child: Row(children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(color: LevelStyle.of(l).background, shape: BoxShape.circle),
-              child: Icon(LevelStyle.of(l).icon, color: LevelStyle.of(l).foreground, size: 22),
-            ),
-            const SizedBox(width: 12),
+            StageSwatch(level: l),
+            const SizedBox(width: Space.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.levelName(l), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                if (l == FloodLevel.normal)
-                  Text(s.usualLevel(fmtMetres(station.normalLevel)),
-                      style: const TextStyle(fontSize: 14, color: AppTheme.inkSoft)),
+                Text(s.levelName(l),
+                    style: TextStyle(
+                        fontSize: 17, fontWeight: l == current ? FontWeight.w600 : FontWeight.w400)),
+                if (l == current)
+                  Text(s.nowShort, style: Theme.of(context).textTheme.bodySmall)
+                else if (l == FloodLevel.normal)
+                  Text(s.usualLevel(fmtMetres(station.normalLevel)), style: Theme.of(context).textTheme.bodySmall),
               ]),
             ),
-            if (l == current)
-              Container(
-                margin: const EdgeInsets.only(right: 10),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: AppTheme.ink, borderRadius: BorderRadius.circular(6)),
-                child: Text(s.now,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
-              ),
             Text(
               l == FloodLevel.normal
                   ? '< ${fmtMetres(station.alertLevel)}'
                   : '≥ ${fmtMetres(station.thresholdFor(l))}',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
-                  fontFeatures: [FontFeature.tabularFigures()]),
+              style: const TextStyle(fontSize: 17, fontFeatures: _tabular),
             ),
           ]),
         ),
+        if (l != rows.last) const Divider(),
+      ],
     ]);
   }
 }
 
-
-/// Tinted full-width message with an icon (offline / stale / heavy-rain notes).
+/// Full-width message with an icon (offline / stale / heavy-rain notes).
+/// [strong] adds a dark edge and bold text, for things the user must not miss
+/// (e.g. an old reading). It never uses a stage colour.
 class NoteBox extends StatelessWidget {
-  const NoteBox({super.key, required this.icon, required this.color, required this.text});
+  const NoteBox({
+    super.key,
+    required this.icon,
+    required this.text,
+    this.color = AppTheme.note,
+    this.strong = false,
+  });
   final IconData icon;
   final Color color;
   final String text;
+  final bool strong;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: color,
+        // A one-sided border cannot have rounded corners in Flutter.
+        borderRadius: strong ? null : BorderRadius.circular(Radii.md),
+        border: strong ? const Border(left: BorderSide(color: AppTheme.ink, width: 4)) : null,
+      ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 26, color: AppTheme.ink),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 16, height: 1.35, color: AppTheme.ink))),
+        Icon(icon, size: 24, color: AppTheme.ink),
+        const SizedBox(width: Space.sm + 2),
+        Expanded(
+          child: Text(text,
+              style: TextStyle(
+                  fontSize: 16,
+                  height: 1.35,
+                  color: AppTheme.ink,
+                  fontWeight: strong ? FontWeight.w600 : FontWeight.w400)),
+        ),
       ]),
     );
   }
