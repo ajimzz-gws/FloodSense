@@ -26,12 +26,23 @@ class PredictionService {
     if (AppConfig.forecastUrlOverride.isNotEmpty) {
       return Uri.parse(AppConfig.forecastUrlOverride);
     }
-    return Uri.parse('${AppConfig.supabaseUrl}/rest/v1/predictions').replace(queryParameters: {
+    return Uri.parse('${baseUrl(AppConfig.supabaseUrl)}/rest/v1/predictions').replace(queryParameters: {
       'station_id': 'eq.$stationId',
       'order': 'issued_at.desc',
       'limit': '1',
       'select': '*',
     });
+  }
+
+  /// Project URL without any API path, so both https://ref.supabase.co and
+  /// https://ref.supabase.co/rest/v1/ (as the dashboard shows it) work.
+  static String baseUrl(String url) {
+    var u = url.trim();
+    while (u.endsWith('/')) {
+      u = u.substring(0, u.length - 1);
+    }
+    if (u.endsWith('/rest/v1')) u = u.substring(0, u.length - '/rest/v1'.length);
+    return u;
   }
 
   Future<PredictionResult> fetchLatest(String stationId) async {

@@ -158,6 +158,7 @@ treat the station notes as a first guess.
 - Test (Nov-Dec 2024): RMSE 0.094 m (6 h) and 0.123 m (12 h) vs tide baseline
   0.220 / 0.258 and persistence 0.696 / 0.891. **Weak at warning peaks:** POD
   0.12 (6 h) / 0.23 (12 h). Do not claim reliable warning-level forecasts.
-- Live: `predict.py` fetches 6 JPS series (7 days, one request each, polite
+- Live: `predict.py` fetches only the 5 JPS series the model uses (`LIVE_SERIES`:
+  Bukit Tumbuh WL + 4 rain gauges; 7 days, one request each, polite
   delay) + Open-Meteo marine forecast, applies the same QC and features as
   training, and refuses to forecast if the last reading is > 3 h old.

@@ -5,7 +5,7 @@ runs the LSTM and publishes **only the predicted numbers** to Supabase. The app 
 
 ```
 JPS gauges + Open-Meteo tide ──► laptop: predict.py (LSTM) ──► Supabase `predictions` ──► Flutter app
-           (6 + 2 requests/h)        model never leaves here      (numbers only)          (anon read-only key)
+           (5 + 1 requests/h)        model never leaves here      (numbers only)          (anon read-only key)
 ```
 
 ## Files

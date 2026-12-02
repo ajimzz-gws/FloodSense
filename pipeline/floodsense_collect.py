@@ -384,26 +384,28 @@ def collect_weather(start: str, end: str, refetch: bool = False) -> None:
             print("unavailable")
 
 
-def collect_weather_live(days: int) -> None:
-    """Recent + forecast weather and tide, for inference."""
+def collect_weather_live(days: int, weather: bool = True) -> None:
+    """Recent + forecast tide for inference, plus weather unless weather=False
+    (the LSTM only uses the tide; the CLI `live` command still gets both)."""
     sess = session()
 
-    payload = get_json(sess, OM_FORECAST, {
-        "latitude": CATCHMENT["lat"],
-        "longitude": CATCHMENT["lon"],
-        "hourly": "precipitation,soil_moisture_0_to_7cm,"
-                  "et0_fao_evapotranspiration",
-        "past_days": days,
-        "forecast_days": 3,
-        "timezone": TZ,
-    })
-    polite_sleep()
-    if payload and not payload.get("error"):
-        path = om_cache("forecast", "live")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(payload), encoding="utf-8")
-        n = len((payload.get("hourly") or {}).get("time") or [])
-        print(f"weather forecast: {n} hours -> {path}")
+    if weather:
+        payload = get_json(sess, OM_FORECAST, {
+            "latitude": CATCHMENT["lat"],
+            "longitude": CATCHMENT["lon"],
+            "hourly": "precipitation,soil_moisture_0_to_7cm,"
+                      "et0_fao_evapotranspiration",
+            "past_days": days,
+            "forecast_days": 3,
+            "timezone": TZ,
+        })
+        polite_sleep()
+        if payload and not payload.get("error"):
+            path = om_cache("forecast", "live")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            n = len((payload.get("hourly") or {}).get("time") or [])
+            print(f"weather forecast: {n} hours -> {path}")
 
     payload = get_json(sess, OM_MARINE, {
         "latitude": OFFSHORE["lat"],
@@ -422,8 +424,15 @@ def collect_weather_live(days: int) -> None:
         print(f"marine forecast: {n} hours -> {path}")
 
 
-def collect_live(stations: list[str], days: int) -> None:
-    """Fetch the most recent window from every source. Overwrites each run."""
+def collect_live(stations: list[str], days: int,
+                 series: set[tuple[str, str]] | None = None,
+                 weather: bool = True) -> None:
+    """Fetch the most recent window from every source. Overwrites each run.
+
+    series: only fetch these (station, "wl"|"rf") pairs, so a caller that
+    needs a few series does not make extra JPS requests.
+    weather: also fetch the Open-Meteo weather forecast (tide is always fetched).
+    """
     sess = session()
     # JPS expects Malaysian local time, whatever the laptop's time zone is.
     end = datetime.now(MYT).replace(tzinfo=None)
@@ -431,7 +440,7 @@ def collect_live(stations: list[str], days: int) -> None:
     for station in stations:
         meta = STATIONS[station]
         for kind in ("wl", "rf"):
-            if not meta[kind]:
+            if not meta[kind] or (series is not None and (station, kind) not in series):
                 continue
             payload = fetch_jps(sess, kind, station, start, end)
             polite_sleep()
@@ -443,7 +452,7 @@ def collect_live(stations: list[str], days: int) -> None:
             path.write_text(json.dumps(payload), encoding="utf-8")
             n = len(payload.get("values") or [])
             print(f"{station} {kind}: {n} rows -> {path}")
-    collect_weather_live(days)
+    collect_weather_live(days, weather=weather)
 
 
 # --------------------------------------------------------------------------

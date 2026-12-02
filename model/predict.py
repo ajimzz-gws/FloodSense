@@ -9,7 +9,7 @@ only the predicted numbers leave it.
     python predict.py --no-publish    # predict and save locally only
 
 Steps
-  1. Fetch the last 7 days from JPS (6 requests, 2-3 s apart, one at a time)
+  1. Fetch the last 7 days from JPS (5 requests, 2-3 s apart, one at a time)
      and Open-Meteo marine (recent + 3-day forecast tide).
   2. Clean them with the SAME QC and hourly aggregation as training.
   3. Build features with features.build_features (same code as training).
@@ -42,7 +42,16 @@ sys.path.insert(0, str(HERE.parent / "pipeline"))
 import floodsense_collect as C  # noqa: E402
 
 # Live inputs: Bukit Tumbuh level, the 4 rain gauges, and tide.
-LIVE_STATIONS = ["_TKTG0002", "5331048_TKTG0004", "TOKADIS", "5331010_"]
+# Exactly the series the model uses: Bukit Tumbuh level + the 4 rain gauges
+# averaged into catchment rain. Nothing else is fetched (5 JPS requests/run).
+LIVE_SERIES = [
+    ("_TKTG0002", "wl"),
+    ("_TKTG0002", "rf"),
+    ("5331048_TKTG0004", "rf"),
+    ("TOKADIS", "rf"),
+    ("5331010_", "rf"),
+]
+LIVE_STATIONS = list(dict.fromkeys(st for st, _ in LIVE_SERIES))
 LIVE_DAYS = 7            # 48 h lookback + 72 h rain window + slack
 MAX_DATA_AGE_H = 3       # refuse to forecast from older observations
 
@@ -62,17 +71,13 @@ def load_env(path: Path) -> dict:
 def live_hourly() -> pd.DataFrame:
     """Hourly frame from the latest live fetch, cleaned exactly like training."""
     cols = []
-    for station in LIVE_STATIONS:
-        meta = C.STATIONS[station]
-        for kind in ("wl", "rf"):
-            if not meta[kind]:
-                continue
-            df = C.to_frame(station, kind, live=True)
-            if df is None or df.empty or "clean" not in df:
-                continue
-            series, _ = (C.qc_water_level(df["clean"]) if kind == "wl"
-                         else C.qc_rainfall(df["clean"]))
-            cols.append(C.to_hourly(series, kind).rename(f"{kind}_{station.strip('_')}"))
+    for station, kind in LIVE_SERIES:
+        df = C.to_frame(station, kind, live=True)
+        if df is None or df.empty or "clean" not in df:
+            continue
+        series, _ = (C.qc_water_level(df["clean"]) if kind == "wl"
+                     else C.qc_rainfall(df["clean"]))
+        cols.append(C.to_hourly(series, kind).rename(f"{kind}_{station.strip('_')}"))
     marine = C.om_frame("marine", live=True)
     if marine is not None and "sea_level_height_msl" in marine:
         cols.append(marine["sea_level_height_msl"].rename("tide_m"))
@@ -177,6 +182,15 @@ def _tz(ts: str) -> str:
     return ts if ("+" in ts[10:] or ts.endswith("Z")) else ts + "+08:00"
 
 
+def supabase_base(url: str) -> str:
+    """Project URL without any API path. Accepts what the Supabase dashboard
+    shows in different places: https://ref.supabase.co, .../rest/v1, .../rest/v1/"""
+    url = url.strip().rstrip("/")
+    if url.endswith("/rest/v1"):
+        url = url[: -len("/rest/v1")]
+    return url.rstrip("/")
+
+
 def to_row(result: dict) -> dict:
     """The Supabase `predictions` row for a forecast (see supabase/schema.sql)."""
     return {
@@ -204,7 +218,7 @@ def publish(result: dict, env: dict) -> str:
     import requests
     row = to_row(result)
     r = requests.post(
-        url.rstrip("/") + "/rest/v1/predictions",
+        supabase_base(url) + "/rest/v1/predictions",
         headers={"apikey": key, "Authorization": f"Bearer {key}",
                  "Content-Type": "application/json", "Prefer": "return=minimal"},
         json=row, timeout=30,
@@ -221,7 +235,7 @@ def main():
     args = ap.parse_args()
 
     if not args.no_fetch:
-        C.collect_live(LIVE_STATIONS, LIVE_DAYS)
+        C.collect_live(LIVE_STATIONS, LIVE_DAYS, series=set(LIVE_SERIES), weather=False)
 
     now = datetime.now(C.MYT).replace(tzinfo=None)
     result = forecast(live_hourly(), now)
