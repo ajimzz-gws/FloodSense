@@ -1,0 +1,138 @@
+# FloodSense: Kuala Terengganu flood forecasting
+
+Final-year project: an LSTM that forecasts river water level at Kuala Terengganu
+(Sg. Terengganu basin), shown in a Flutter app. Python for the model, Supabase
+for storage. Users: JPS officers, local authorities, the public.
+
+## Data pipeline
+
+`pipeline/floodsense_collect.py` builds everything. Run in this order:
+
+```sh
+cd pipeline
+pip install -r requirements.txt
+python floodsense_collect.py history --start 2021-01 --end 2024-12   # JPS gauges, ~30 min
+python floodsense_collect.py weather --start 2021-01-01 --end 2024-12-31  # Open-Meteo
+python floodsense_collect.py build                                   # merge to hourly CSV
+python floodsense_collect.py live --days 3                           # inference feed
+```
+
+Outputs, all under `pipeline/` (the script anchors `data/` next to itself):
+`data/raw/` (cached responses), `data/csv/` (per series), and
+`data/floodsense_hourly.csv` (the model table). Everything is cached, so
+re-running is free and interrupting is safe. Only `floodsense_hourly.csv` is
+committed to git; `data/raw/` and `data/csv/` are ignored (regenerate them).
+
+## Repository layout
+
+- `mobile_flutter/`: Flutter app (Android). River levels are still hardcoded;
+  the MET Malaysia weather forecast is live. See `mobile_flutter/README.md`.
+- `pipeline/`: data collection for the LSTM (this file's main subject).
+- `backend/`: FastAPI service, paused. Push delivery is not configured (FCM planned).
+- `demo-video/`: local only, git-ignored. Never commit it.
+
+## Sources
+
+- **JPS PublicInfoBanjir**: 5-minute water level and rainfall from the portal's
+  own undocumented JSON endpoints (`searchresultwaterleveldtlead.php`,
+  `searchresultrainfalldthourlylead.php`). Cite JPS in the report.
+- **Open-Meteo ERA5**: reanalysis rain, soil moisture, ET0 at the catchment
+  (5.33, 103.14). Modeled, not gauge data.
+- **Open-Meteo Marine**: sea level and waves at an offshore point
+  (5.35, 103.20).
+
+## Rules
+
+- **Do not hammer the JPS endpoints.** They are undocumented and the portal
+  publishes no terms. Keep the 2-3 s delay between requests, one request at a
+  time, and never lower it. Always use the cache.
+- Never print or paste large JSON responses into the conversation. Look at
+  row counts, first/last rows, and summary stats instead.
+
+## Data traps
+
+- **`-9999` means missing** in JPS water level. Mask it to NaN, never average it.
+- **`-99.99` is also a missing code** in JPS water level (Bukit Tumbuh, Dec 2024:
+  34 readings on 19 days, which dragged hourly means to -24 m). The script masks
+  everything in `MISSING_CODES`; add any new sentinel there. Sanity-check that the
+  hourly WL min/max are physically plausible after every `build`.
+- **Rainfall counter glitches.** `clean` sometimes jumps by thousands of mm and
+  then reverses (+9602.5 then -9601.0 at Stor JPS), or resets at a year boundary
+  (-3545.5 at Bukit Tumbuh on 1 Jan 2023). Before QC, Stor JPS "yearly rain"
+  summed to -8133 mm.
+- **Stuck water-level sensors.** Drawbridge read exactly 12.67 m for Aug-Nov 2021;
+  Pulau Bahagia read exactly 0.47 m for months. Pulau Bahagia also has many
+  -1.88 m readings in shorter runs. It is a pump house, so this may be real
+  drawdown. Unverified.
+- **Not every logger is 5-minute.** `5331010` water level reports every 15 min;
+  several rain gauges mix 5- and 15-min steps. Do not assume 12 readings/hour.
+- **`datafreq` is ignored.** JPS always returns 5-minute data; resample yourself.
+  Stage is a level (hourly mean), rainfall is a depth (hourly sum).
+- **Rainfall `cdaily`, `cyearly` are running totals.** Do not use them as
+  features; they leak future information. Use `clean` (per-interval increment).
+- **Coverage varies by station and year.** `build` prints missing % per column.
+  Check it and drop stations that are too sparse before training.
+- **Sea level starts around December 2022** in Open-Meteo. Earlier dates return
+  nulls. Either train on Dec 2022 onward, or reconstruct the astronomical tide
+  (harmonic fit with `utide`) and say so in the methodology.
+- **Open-Meteo is cached per year, not per date range.** A partial-year run
+  (e.g. a one-month test) leaves `era5_<year>.json` / `marine_<year>.json`
+  incomplete, and later full-year runs skip it as "cached". Re-run that year
+  with `--refetch`. Check `build`'s hour counts (8760 or 8784 per year).
+- ERA5 rain will not match the gauges exactly. Do not train on gauge rain and
+  then feed forecast-model rain at inference without checking the bias.
+- Open-Meteo's free tier is noncommercial only.
+
+## Quality control (in `build`)
+
+`build` cleans the 5-minute `clean` series before hourly aggregation. Limits are
+constants at the top of `floodsense_collect.py`. They are methodology choices,
+so report them:
+
+| Series | Rule | Default |
+| --- | --- | --- |
+| Water level | Out of range | outside -3 to 8 m |
+| Water level | Flat line (stuck sensor) | identical readings spanning >= 6 h |
+| Water level | Spike | > 1.0 m from the median of the surrounding hour |
+| Rainfall | Negative | < 0 mm |
+| Rainfall | Spike | > 30 mm in one 5-min reading |
+| Hourly | Too few readings | WL < 1, RF < 3 valid readings in the hour |
+
+Per-station CSVs keep the original `clean` plus `clean_qc` and `qc_flag`
+(`range`, `flat`, `spike`, `negative`), so any removal can be audited.
+`build --no-qc` rebuilds without QC, for before/after comparison only.
+After QC (2021-2024): gauge rain is ~1500-2000 mm/yr with daily correlation
+~0.5 against ERA5 (ERA5 is ~3470 mm/yr, so it reads high here); no WL flat runs
+>= 24 h remain.
+
+**Flood events are rare.** Bukit Tumbuh spent only 2 hours at or above danger
+(2.5 m) in 2021-2024, both in 2022, which has 17% coverage. Expect heavy class
+imbalance in peaks. Weight or oversample high-stage periods and report
+peak-specific errors, not just overall RMSE.
+
+## Stations (Kuala Terengganu)
+
+| ID | Station | Series |
+| --- | --- | --- |
+| `_TKTG0002` | Bukit Tumbuh (F1) | WL + RF, best coverage |
+| `_TKTG0005` | Rumah Pam Pulau Bahagia (F1) | WL + RF, 2021 gappy |
+| `_TKTG0003` | Sg. Terengganu di Muzium Terengganu (F1) | WL only |
+| `_TKTG0097` | Sg. Terengganu di Drawbridge (F1) | WL only |
+| `5331010_` | Sg. Terengganu di Bukit Tumbuh | WL + RF, patchy |
+| `26666` | Pintu Air Tok Adis (F2) | RF only |
+| `5331048_TKTG0004` | Stor JPS Kuala Terengganu (F1) | RF only |
+| `TOKADIS` | Kg. Tok Adis | RF only |
+
+Coverage was only probed on two 1-day windows (Jan 2021 and Nov 2026), so
+treat the station notes as a first guess.
+
+## Modeling notes
+
+- Target: water level (`clean`) at the chosen station(s), with thresholds
+  normal/alert/warning/danger per station (Bukit Tumbuh: 0.5/1.6/2.0/2.5 m).
+- Inputs: upstream and local rain, soil moisture, tide, past stage.
+  Literature in the report suggests a 48 h input sequence for LSTM.
+- Split by time (train on earlier monsoon seasons, test on later ones), never
+  randomly; consecutive hours are highly correlated.
+- Lead times to report: 6 h and 12 h at minimum; compare against a persistence
+  baseline.

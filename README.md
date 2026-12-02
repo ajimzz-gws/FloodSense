@@ -23,8 +23,9 @@
 8. [How Alerts Work](#how-alerts-work)
 9. [Accessibility](#accessibility)
 10. [Testing](#testing)
-11. [Backend (paused)](#backend-paused)
-12. [Roadmap](#roadmap)
+11. [Data Pipeline (LSTM)](#data-pipeline-lstm)
+12. [Backend (paused)](#backend-paused)
+13. [Roadmap](#roadmap)
 
 ---
 
@@ -89,7 +90,12 @@ FloodSense/
 │   ├── test/                    # Unit tests
 │   ├── assets/icon/             # App icon source (FloodSense logo)
 │   └── README.md                # App-specific notes
-└── backend/                     ← FastAPI backend (paused)
+├── pipeline/                    ← Data collection for the LSTM forecast model
+│   ├── floodsense_collect.py    # JPS gauges + Open-Meteo → hourly model table
+│   ├── requirements.txt
+│   └── data/floodsense_hourly.csv   # merged table (raw cache is git-ignored)
+├── backend/                     ← FastAPI backend (paused)
+└── CLAUDE.md                    ← Project notes: data sources, rules, data traps, modelling plan
 ```
 
 ---
@@ -200,6 +206,36 @@ flutter analyze   # static analysis
 
 ---
 
+## Data Pipeline (LSTM)
+
+The final-year goal is an **LSTM that forecasts the water level at Kuala Terengganu** (Sg. Terengganu
+basin) 6 h and 12 h ahead. `pipeline/floodsense_collect.py` builds the hourly training table from:
+
+| Source | What | Notes |
+|---|---|---|
+| **JPS PublicInfoBanjir** | 5-minute water level + rainfall at 8 Kuala Terengganu stations | Undocumented portal endpoints, fetched politely (one request at a time, 2–3 s apart, cached) |
+| **Open-Meteo ERA5** | Rain, soil moisture, evapotranspiration at the catchment | Reanalysis (modelled), not gauge data |
+| **Open-Meteo Marine** | Sea level and waves offshore | Starts around **Dec 2022** |
+
+```bash
+cd pipeline
+pip install -r requirements.txt
+python floodsense_collect.py stations                                   # list stations
+python floodsense_collect.py history --start 2021-01 --end 2024-12      # JPS, ~30 min
+python floodsense_collect.py weather --start 2021-01-01 --end 2024-12-31
+python floodsense_collect.py build                                      # → data/floodsense_hourly.csv
+```
+
+`build` runs **quality control** on the 5-minute readings first. It removes rainfall counter glitches,
+negative rain, stuck water-level sensors and spikes, then prints what it removed and the missing %
+per column. Check both before training. Per-station CSVs keep a `qc_flag` for every reading that was
+removed. Data rules and known traps
+(`-9999` = missing, running-total rainfall columns that leak the future, the shorter tide series)
+are in [`CLAUDE.md`](CLAUDE.md). Cite **JPS** and **Open-Meteo** in the report; Open-Meteo's free
+tier is for noncommercial use only.
+
+---
+
 ## Backend (paused)
 
 `backend/` is a **FastAPI** service with station, user, prediction and notification endpoints, using
@@ -220,7 +256,8 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload   # docs at http://localhos
 - [ ] **Live river levels** from InfoBanjir instead of hardcoded readings
 - [ ] **Firebase Cloud Messaging** topic alerts per zone (server-side), as described above
 - [ ] Connect the app to the **backend** (user profiles, alert zones, history)
-- [ ] **Flood risk prediction** (LSTM on water level + rainfall history, replacing the placeholder formula in `backend/routers/predictions.py`)
+- [x] **Data pipeline** for the LSTM (JPS gauges + Open-Meteo → hourly table)
+- [ ] **Train the LSTM** (48 h input, 6 h / 12 h lead times, time-based split, persistence baseline) and replace the placeholder formula in `backend/routers/predictions.py`
 - [ ] Map tiles from a production tile provider (OpenStreetMap's public tiles are fine for a demo only)
 - [ ] Nearest relief centre (PPS) directions in Danger alerts
 - [ ] iOS build

@@ -5,6 +5,10 @@ Thumbs.db
 .idea/
 *.iml
 
+# --- Data pipeline: keep the merged model table, ignore caches and per-station CSVs ---
+pipeline/data/raw/
+pipeline/data/csv/
+
 # --- Demo video project and media (kept local; video is linked from README) ---
 demo-video/
 
