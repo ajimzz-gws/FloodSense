@@ -208,7 +208,7 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 
 1. **Create `station_readings` in Supabase** (user): SQL Editor → paste `supabase/schema.sql` → Run (safe to re-run). Then `cd model; python predict.py` should print `supabase readings: published`, and the app should show Drawbridge live.
 2. **Push** `5e4196b` and this handover update, after the user approves.
-3. **Review and commit the UI refinement** (§9); decide the two open items there.
+3. **Review and commit the UI refinement** (§9); decide the two open items there, and the Home layout proposal (§9, after the user's second opinion).
 4. **Verify Bukit Tumbuh's coordinates** against the JPS station list, then update `stations_data.dart` (the alert zone depends on it).
 5. **Test on a real Android phone:** alerts and notifications (including the repeating Danger sound), background tracking for several hours, battery.
 6. **Collect 2025 data and re-evaluate:** `history --start 2025-01 --end 2025-12` and `weather` for 2025 (mind the per-year Open-Meteo cache), `build`, re-test the current model on the 2025/26 season, then retrain if warranted. Report Warning-level skill honestly.
@@ -240,8 +240,42 @@ at large text (`AppTheme.largeText`); (5) forecast caveat line, 6 h trend line, 
 warning (> 3 h). Also: a live station without its first reading now shows "No live reading yet"
 instead of its placeholder level and time (`Station.hasReading`).
 
+**Screenshot audit pass (2026-12-03, uncommitted):** JPS soft tints as tokens (status card body,
+current threshold row); forecast now opens with an observed-vs-predicted-in-6 h comparison, the
+chart shades the predicted area and draws a typical-error band from the model's test RMSE (6 h value
+for hours 1-6, 12 h for 7-12; the average error, not a guaranteed range); Demo mode notes that the
+forecast still uses real data; Stations marks "My station" with a pin (the Normal icon is already a
+check); map pins carry station names when zoomed in (>= 10) and draw the most severe stage on top;
+alert-screen button uses the screen's foreground colour. Before/after pairs:
+`demo-video/ui-comparison/` (local, git-ignored).
+
 **Still open (user's call):** default language (Bahasa Melayu or follow the phone);
 a one-tap Call 999 / nearest PPS on the Danger screen.
+
+### Proposal: a less crowded Home (undecided; the user wants a second opinion first)
+
+The user finds Home too crowded. Today it stacks: station header, status card, area line,
+forecast card (summary, chart, 3/6/12 h tiles, typical error), weather card (today in detail +
+3-7 days), river levels (gauge + folded threshold table). Do not implement until the user decides.
+
+Proposal discussed:
+- **Home answers only "am I safe, and what do I do?"**: station header; the status card with the
+  area line merged into it; then two one-line previews, each tappable: *Forecast (prediction):
+  stays Normal for 12 h* with a small sparkline, and *Weather today: ..., heavy rain tomorrow*;
+  then a large "See full details" button.
+- **New station detail page** (one level deep, big back button): full forecast chart + tiles +
+  caveat, 7-day weather, gauge + thresholds, official JPS name. Reached from the Home previews,
+  a Stations list tap and a Map pin tap, with a "Set as my station" button (today a tap in the
+  list or on the map silently changes "my station").
+- **Previews escalate:** a forecast reaching Waspada or higher, or a MET heavy-rain flag, turns the
+  line into a highlighted note with the stage colour, icon and word.
+- Rejected: deleting the forecast from Home (it is the FYP's core, needed for the viva); a fifth
+  bottom tab (splits one station across places; 4 tabs is enough for older users); collapsing
+  cards on Home (folded content gets missed).
+- If adopted, update the Home-order rule in `CLAUDE.md` (App conventions).
+
+Open questions for the user: (1) station detail page, or another split? (2) weather on Home as a
+one-line preview, or only on the detail page? (3) commit the §9 UI refinement before building this?
 
 ---
 

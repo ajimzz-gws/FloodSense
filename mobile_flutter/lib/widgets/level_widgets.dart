@@ -277,7 +277,7 @@ class ThresholdTable extends StatelessWidget {
     return Column(children: [
       for (final l in rows) ...[
         Container(
-          color: l == current ? AppTheme.note : null,
+          color: l == current ? LevelStyle.of(l).tint : null,
           padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.sm),
           child: Row(children: [
             StageSwatch(level: l),

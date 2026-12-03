@@ -86,8 +86,8 @@ class _AlertScreenState extends State<AlertScreen> {
             const SizedBox(height: Space.xl),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: fg,
-                foregroundColor: style.background,
+                backgroundColor: fg, // white on Bahaya, near-black on the pale stages
+                foregroundColor: fg == Colors.white ? AppTheme.ink : Colors.white,
                 minimumSize: const Size.fromHeight(64),
                 textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
               ),

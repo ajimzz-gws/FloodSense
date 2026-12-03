@@ -153,10 +153,10 @@ class _StationRow extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.check_rounded, size: 18, color: AppTheme.tealText),
+                              const Icon(Icons.place_rounded, size: 18, color: AppTheme.tealText),
                               const SizedBox(width: 2),
                               Text(
-                                s.selected,
+                                s.myStation,
                                 style: text.bodySmall!.copyWith(color: AppTheme.tealText, fontWeight: FontWeight.w600),
                               ),
                             ],

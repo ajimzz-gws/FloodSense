@@ -20,22 +20,44 @@ class JpsStage {
 
   /// White text on Bahaya (6.3:1).
   static const onDark = Colors.white;
+
+  // Soft backgrounds for content that belongs to a stage (status card body,
+  // current threshold row). Text on them: [onTintDanger] / [onTint], at least
+  // 11.6:1. The indicator colours above stay the only stage signal; a tint is
+  // never shown without a swatch, icon and word.
+  static const bahayaTint = Color(0xFFF7E2E2);
+  static const amaranTint = Color(0xFFFBECE1);
+  static const waspadaTint = Color(0xFFFEFBE3);
+  static const normalTint = Color(0xFFE5F8FC);
+  static const onTintDanger = Color(0xFF102C40);
+  static const onTint = Color(0xFF17212B);
 }
 
 /// Stage colour, readable text colour and icon. Every stage is shown with
 /// colour AND an icon AND a word, so the app still works without colour.
 class LevelStyle {
-  const LevelStyle(this.background, this.foreground, this.icon);
+  const LevelStyle(this.background, this.foreground, this.icon, this.tint, this.onTint);
+
+  /// The JPS indicator colour.
   final Color background;
+
+  /// Text and icons on [background].
   final Color foreground;
   final IconData icon;
 
+  /// Soft background for stage-related content, and its text colour.
+  final Color tint;
+  final Color onTint;
+
   static LevelStyle of(FloodLevel l) => switch (l) {
-        FloodLevel.normal => const LevelStyle(JpsStage.normal, JpsStage.onLight, Icons.check_circle_rounded),
-        FloodLevel.alert =>
-          const LevelStyle(JpsStage.waspada, JpsStage.onLight, Icons.notifications_active_rounded),
-        FloodLevel.warning => const LevelStyle(JpsStage.amaran, JpsStage.onLight, Icons.warning_rounded),
-        FloodLevel.danger => const LevelStyle(JpsStage.bahaya, JpsStage.onDark, Icons.dangerous_rounded),
+        FloodLevel.normal => const LevelStyle(JpsStage.normal, JpsStage.onLight, Icons.check_circle_rounded,
+            JpsStage.normalTint, JpsStage.onTint),
+        FloodLevel.alert => const LevelStyle(JpsStage.waspada, JpsStage.onLight,
+            Icons.notifications_active_rounded, JpsStage.waspadaTint, JpsStage.onTint),
+        FloodLevel.warning => const LevelStyle(JpsStage.amaran, JpsStage.onLight, Icons.warning_rounded,
+            JpsStage.amaranTint, JpsStage.onTint),
+        FloodLevel.danger => const LevelStyle(JpsStage.bahaya, JpsStage.onDark, Icons.dangerous_rounded,
+            JpsStage.bahayaTint, JpsStage.onTintDanger),
       };
 }
 

@@ -133,11 +133,14 @@ class S {
       'A computer prediction, not an official JPS reading. It may miss sudden rises.',
       'Ramalan komputer, bukan bacaan rasmi JPS. Ia mungkin terlepas kenaikan mendadak.');
   String get predictedLevels => _t('Predicted level', 'Paras ramalan');
-  String trendRising(String metres) =>
-      _t('Rising: +$metres in the next 6 h', 'Meningkat: +$metres dalam 6 jam akan datang');
-  String trendFalling(String metres) =>
-      _t('Falling: −$metres in the next 6 h', 'Menurun: −$metres dalam 6 jam akan datang');
-  String get trendSteady => _t('Steady over the next 6 h', 'Stabil dalam 6 jam akan datang');
+  String trendRising(String metres) => _t('Rising, +$metres', 'Naik, +$metres');
+  String trendFalling(String metres) => _t('Falling, −$metres', 'Turun, −$metres');
+  String get trendSteady => _t('Steady', 'Stabil');
+  String get predictedIn6 => _t('Predicted in 6 h', 'Ramalan dalam 6 jam');
+  String get errorBand => _t('Typical error', 'Ralat biasa');
+  String get demoForecastNote => _t(
+      'Demo mode changes the current level only. This forecast still uses real data.',
+      'Mod demo hanya mengubah paras semasa. Ramalan ini masih menggunakan data sebenar.');
   String get forecastNotConnected => _t(
       'Live forecast is not connected yet.',
       'Ramalan langsung belum disambungkan.');
@@ -170,7 +173,6 @@ class S {
   String get stationsTitle => _t('River stations', 'Stesen sungai');
   String get tapToChoose =>
       _t('Tap a station to make it your station.', 'Tekan stesen untuk jadikan stesen anda.');
-  String get selected => _t('Selected', 'Dipilih');
   String get setAsMyStation => _t('Make this my station', 'Jadikan stesen saya');
 
   // Map

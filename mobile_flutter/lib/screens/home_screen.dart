@@ -169,7 +169,11 @@ class _StatusCard extends StatelessWidget {
                 ),
               ]),
             ),
-            Padding(
+            // Body on the stage's soft tint, so the level and the advice read
+            // as part of the classification, with dark text (>= 11.6:1).
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              color: style.tint,
               padding: const EdgeInsets.all(Space.lg),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(
