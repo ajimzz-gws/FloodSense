@@ -22,8 +22,9 @@ Copy-Item env.example.json env.json      # first time only; then fill in the val
 flutter run --release --dart-define-from-file=env.json
 ```
 
-Use `--release` on the 2 GB emulator. Debug builds use about twice the memory and Android's
-low-memory killer may close the app.
+Use `--release` on the emulator, and give `Medium_Phone` 4 GB of RAM. Debug builds use about twice
+the memory and Android's low-memory killer may close the app. If the emulator hangs, cold boot it:
+`emulator -avd Medium_Phone -no-snapshot-load`.
 
 ## Demo script
 
@@ -41,12 +42,12 @@ low-memory killer may close the app.
 
 ## Thresholds: Drawbridge (JPS `_TKTG0097`, station no. 0670341WL)
 
-| Level | Range | Colour |
+| Level | Range | Colour (official JPS) |
 |---|---|---|
-| Normal (Normal) | < 1.40 m (usual level 0.30 m) | blue |
-| Alert (Waspada) | ≥ 1.40 m | yellow |
-| Warning (Amaran) | ≥ 1.60 m | orange |
-| Danger (Bahaya) | ≥ 1.80 m | red |
+| Normal (Normal) | < 1.40 m (usual level 0.30 m) | cyan `#28C6E4` |
+| Alert (Waspada) | ≥ 1.40 m | yellow `#F4E119` |
+| Warning (Amaran) | ≥ 1.60 m | orange `#DE6408` |
+| Danger (Bahaya) | ≥ 1.80 m | red `#C00F0C` |
 
 Bukit Tumbuh (`_TKTG0002`): Alert 1.60 m, Warning 2.00 m, Danger 2.50 m (usual level 0.50 m).
 The other three stations (Besut, Dungun, Kemaman) are **sample data**, shown only in Demo mode.
@@ -55,22 +56,34 @@ The other three stations (Besut, Dungun, Kemaman) are **sample data**, shown onl
 
 | Path | What |
 |---|---|
-| `lib/data/stations_data.dart` | Hardcoded stations and thresholds. Edit here to add stations |
-| `lib/models/station.dart` | Station model and `classify()` (level → status) |
+| `lib/data/stations_data.dart` | Stations and thresholds (`live` / `liveForecast` / `isSample` flags, `shortName`). Edit here to add stations |
+| `lib/models/station.dart` | Station model and `classify()` (level → status); `hasReading` hides a live station's placeholder |
 | `lib/services/alert_engine.dart` | Alert rules (pure Dart, unit tested) |
 | `lib/state/app_state.dart` | App state: settings, location, demo controls, firing alerts |
 | `lib/services/location_service.dart` | Continuous GPS via a foreground service |
-| `lib/services/notification_service.dart` | System notifications |
+| `lib/services/notification_service.dart` | System notifications: coloured stage icon, repeating Danger sound, cancel on "I understand" |
 | `lib/services/weather_service.dart` | 7-day MET Malaysia forecast from `api.data.gov.my/weather/forecast` (no key), cached for offline use |
 | `lib/models/weather.dart` | Forecast model, Malay→English translation of MET phrases, rain severity |
 | `lib/widgets/weather_card.dart` | Forecast card on Home (below the water level) |
-| `lib/widgets/forecast_card.dart` | LSTM river-level forecast: chart, summary, 3/6/12 h tiles |
-| `lib/services/prediction_service.dart` | Reads the latest prediction from Supabase (anon key), cached offline |
+| `lib/widgets/forecast_card.dart` | LSTM river-level forecast: observed vs 6 h prediction, chart (shaded prediction, typical-error band), 3/6/12 h values, caveat |
+| `lib/widgets/level_widgets.dart` | Shared widgets: `Section`, `SectionHeader`, `SourceLine`, `StageSwatch`, `LevelChip`, `LevelGauge`, `ThresholdTable`, `NoteBox` |
+| `lib/services/prediction_service.dart` | Reads the latest forecast (`predictions`) and reading (`station_readings`) from Supabase with the anon key, cached offline |
+| `lib/models/prediction.dart` | `Prediction` and `Reading` rows; `myt()` shows every time in Malaysian time |
+| `lib/theme/app_theme.dart` | Official JPS stage colours (`JpsStage`), tints, brand colours, `Space` / `Radii` tokens, text sizes |
 | `lib/config.dart` | Build-time config (`--dart-define-from-file=env.json`) |
 | `assets/icon/` | App icon source (logo). Regenerate with `dart run flutter_launcher_icons` |
 | `lib/l10n/strings.dart` | All English and Malay text |
-| `lib/screens/` | Home, Stations, Map, Settings, Demo, full-screen Alert |
-| `test/flood_logic_test.dart` | Threshold and alert-rule tests (`flutter test`) |
+| `lib/screens/` | Home, Stations, Map, Settings, About & data sources, Demo, full-screen Alert |
+| `android/app/src/main/res/drawable-nodpi/ic_level_*.png` | Coloured stage icons for notifications (kept in release builds by `res/raw/keep.xml`) |
+| `test/` | 33 tests (`flutter test`): thresholds and alert rules, MET translation, Supabase rows, time zones, demo |
+
+## Design rules
+
+- Stage colours are the official JPS values, used only for stages and never as text colour (text on
+  them is dark, white on Bahaya). Every stage is colour + icon + word.
+- Every data block has a source line; LSTM output is always labelled as a prediction.
+- A live station with no reading yet shows "No live reading yet", never its placeholder values.
+- All text is in `lib/l10n/strings.dart`, in English and Bahasa Melayu.
 
 ## Alert rule
 

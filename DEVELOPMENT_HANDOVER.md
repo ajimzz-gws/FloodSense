@@ -21,11 +21,10 @@ working session.
 | **Data pipeline** | `pipeline/floodsense_collect.py`: JPS gauges + Open-Meteo ERA5 + marine → QC → hourly table; 2021–2024 downloaded and built (`pipeline/data/floodsense_hourly.csv`, committed) |
 | **LSTM** | PyTorch model trained (`model/artifacts/`, version `lstm-bt-20261202-1024`), report + plot generated |
 | **Live forecasting** | `model/predict.py` runs hourly on the laptop via Windows Task Scheduler: upserts the latest reading of Bukit Tumbuh and Drawbridge to `station_readings`, then publishes one forecast row to `predictions` |
-| **Supabase** | Project created by the user; `predictions` table + RLS (anon read-only) applied; publish and anon read verified. **`station_readings` is defined in `supabase/schema.sql` but not yet created in the project** (see §8, step 1) |
+| **Supabase** | Project created by the user; `predictions` table + RLS (anon read-only) applied; publish and anon read verified. `station_readings` created by the user on 2026-12-04; hourly runs log `supabase readings: published` |
 | **Docs** | README (root, model, app, backend), CLAUDE.md, this file |
 
 ### Partially implemented
-- **Drawbridge live in production:** works end to end against a local test server, but needs the `station_readings` table in Supabase. Until then the app shows its placeholder (−0.30 m, 24/11/2026) and does not judge alerts on it, and the hourly log shows `supabase readings: FAILED: table missing` (the forecast still publishes).
 - **Sample stations:** Besut, Dungun and Kemaman are made up and appear only in Demo mode.
 - **UI review:** several decisions are still open (see §9).
 - **Bukit Tumbuh location** in the app (5.31, 103.10) is **approximate**, and the 5 km alert zone depends on it.
@@ -185,7 +184,7 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 **Not yet verified**
 - On a **real phone**: notifications, background tracking over hours, battery use.
 - Behaviour when the app is swiped away or after a reboot.
-- Drawbridge against the **real** Supabase `station_readings` table (not created yet).
+- Drawbridge in the app against the real `station_readings` table (the laptop side publishes; the app was only checked against a local test server).
 - The repeating Danger sound and vibration on a real phone (the emulator does not vibrate).
 - Supabase's new-style API keys (`sb_publishable_` / `sb_secret_`); only the legacy JWT keys were tested.
 - The **no-reading** state (live station before its first reading) and the **stale-reading** warning (> 3 h) were not seen on screen; the live data was fresh.
@@ -198,17 +197,17 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 ## 7. Git status (at handover)
 
 - Branch: `main`, tracking `origin/main` (https://github.com/ajimzz-gws/FloodSense).
-- `2c7e6b5` and `5c07263` are pushed. **`5e4196b` is committed locally but not pushed.**
-- No stashes. The only uncommitted change is this handover update.
+- Everything up to `707c69a` is committed and pushed (2026-12-04).
+- Uncommitted: README updates (root and app) and this handover update.
 - Nothing was discarded or reset.
 
 ---
 
 ## 8. Next steps (priority order)
 
-1. **Create `station_readings` in Supabase** (user): SQL Editor → paste `supabase/schema.sql` → Run (safe to re-run). Then `cd model; python predict.py` should print `supabase readings: published`, and the app should show Drawbridge live.
-2. **Push** `5e4196b` and this handover update, after the user approves.
-3. **Review and commit the UI refinement** (§9); decide the two open items there, and the Home layout proposal (§9, after the user's second opinion).
+1. **Check Drawbridge live in the app** (the `station_readings` table now exists and publishes).
+2. **Commit and push** the README and handover updates, after the user approves.
+3. **Decide the open UI items** (§9); decide the two open items there, and the Home layout proposal (§9, after the user's second opinion).
 4. **Verify Bukit Tumbuh's coordinates** against the JPS station list, then update `stations_data.dart` (the alert zone depends on it).
 5. **Test on a real Android phone:** alerts and notifications (including the repeating Danger sound), background tracking for several hours, battery.
 6. **Collect 2025 data and re-evaluate:** `history --start 2025-01 --end 2025-12` and `weather` for 2025 (mind the per-year Open-Meteo cache), `build`, re-test the current model on the 2025/26 season, then retrain if warranted. Report Warning-level skill honestly.
@@ -221,7 +220,7 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 
 ---
 
-## 9. UI refinement (2026-12-03, uncommitted)
+## 9. UI refinement (2026-12-03, committed as `f5797ca` and `707c69a`)
 
 Design system in `lib/theme/app_theme.dart`: `JpsStage` holds the official JPS stage colours
 (Bahaya `#C00F0C`, Amaran `#DE6408`, Waspada `#F4E119`, Normal `#28C6E4`), used only for stages,
@@ -240,7 +239,7 @@ at large text (`AppTheme.largeText`); (5) forecast caveat line, 6 h trend line, 
 warning (> 3 h). Also: a live station without its first reading now shows "No live reading yet"
 instead of its placeholder level and time (`Station.hasReading`).
 
-**Screenshot audit pass (2026-12-03, uncommitted):** JPS soft tints as tokens (status card body,
+**Screenshot audit pass (2026-12-03, in `707c69a`):** JPS soft tints as tokens (status card body,
 current threshold row); forecast now opens with an observed-vs-predicted-in-6 h comparison, the
 chart shades the predicted area and draws a typical-error band from the model's test RMSE (6 h value
 for hours 1-6, 12 h for 7-12; the average error, not a guaranteed range); Demo mode notes that the
