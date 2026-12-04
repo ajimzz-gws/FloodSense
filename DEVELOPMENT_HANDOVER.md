@@ -31,7 +31,6 @@ working session.
 - **Warning-level forecasting:** the model is accurate overall but rarely predicts Warning peaks (see §5).
 - **Background tracking:** works while the app is open or in the background; stops if the app is swiped away or the phone restarts.
 - **Backend (`backend/`):** paused. It runs and its smoke test passes, but it is an Expo-era prototype with mock Klang Valley stations, no authentication, and push delivery stubbed out.
-- **README demo video:** the YouTube link is a placeholder (`VIDEO_ID`).
 
 ### Not started
 - Server-side push (Firebase Cloud Messaging topic per alert zone).
@@ -213,7 +212,7 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 6. **Collect 2025 data and re-evaluate:** `history --start 2025-01 --end 2025-12` and `weather` for 2025 (mind the per-year Open-Meteo cache), `build`, re-test the current model on the 2025/26 season, then retrain if warranted. Report Warning-level skill honestly.
 7. **Check the tide datum** (Open-Meteo `sea_level_height_msl` averaging ~1.04 m).
 8. **Forecast-based early warning in the app** (e.g. notify when the forecast reaches Warning), clearly labelled as a forecast.
-9. **Report work:** related-work comparison with JPS MyPublicInfoBanjir (verify its current features first); fill in the README YouTube link.
+9. **Report work:** related-work comparison with JPS MyPublicInfoBanjir (verify its current features first).
 10. **Distribution readiness:** a real signing key, and a production tile provider if the app is shared widely.
 11. **Backend decision:** add authentication or retire it; FCM topic-per-zone push if server-side alerts are needed.
 12. **Tests:** a widget test for the forecast card (empty and inconsistent forecasts); consider CI for `flutter analyze` / `flutter test`.

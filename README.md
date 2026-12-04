@@ -6,10 +6,9 @@
 
 ## 🎬 Demo Video
 
-<!-- Replace VIDEO_ID with the YouTube video ID (the part after "v=" in the URL). -->
-[![FloodSense demo video](https://img.youtube.com/vi/VIDEO_ID/maxresdefault.jpg)](https://www.youtube.com/watch?v=VIDEO_ID)
+[![FloodSense demo video](https://img.youtube.com/vi/lCXQXyGhUYo/hqdefault.jpg)](https://youtu.be/lCXQXyGhUYo)
 
-▶️ **[Watch the demo on YouTube](https://www.youtube.com/watch?v=VIDEO_ID)** *(link coming soon)*
+▶️ **[Watch the demo on YouTube](https://youtu.be/lCXQXyGhUYo)**
 
 ---
 
