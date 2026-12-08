@@ -1,0 +1,97 @@
+# Builds the FloodSense Flutter app for the web and publishes it to GitHub Pages
+# at https://<owner>.github.io/<repo>/ (temporary evaluation / SUS build).
+#
+# Runs only for the web-evaluation branch (never for main) or by hand.
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL       https://<project-ref>.supabase.co
+#   SUPABASE_ANON_KEY  the anon / publishable key ONLY, never service_role.
+# The anon key ends up inside the public JavaScript, as it does inside the APK;
+# Row Level Security (supabase/schema.sql) limits it to reading.
+name: Deploy web (GitHub Pages)
+
+on:
+  push:
+    branches: [web-evaluation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push replaces a queued one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile_flutter
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.6 # the version the app is developed with
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Unit tests
+        run: flutter test
+
+      - name: Write build config from secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Set the SUPABASE_URL and SUPABASE_ANON_KEY repository secrets first."
+            exit 1
+          fi
+          # Refuse a service_role key: it would be published to everyone.
+          python3 - <<'PY'
+          import base64, json, os, sys
+          key = os.environ["SUPABASE_ANON_KEY"]
+          if key.startswith("sb_secret_"):
+              sys.exit("::error::SUPABASE_ANON_KEY is a secret key. Use the anon/publishable key.")
+          parts = key.split(".")
+          if len(parts) == 3:
+              p = parts[1] + "=" * (-len(parts[1]) % 4)
+              role = json.loads(base64.urlsafe_b64decode(p)).get("role")
+              if role != "anon":
+                  sys.exit(f"::error::SUPABASE_ANON_KEY has role '{role}'. Use the anon key.")
+          json.dump({"SUPABASE_URL": os.environ["SUPABASE_URL"],
+                     "SUPABASE_ANON_KEY": key}, open("env.json", "w"))
+          PY
+
+      - name: Build web (release)
+        run: |
+          REPO="${GITHUB_REPOSITORY#*/}"
+          flutter build web --release --base-href "/${REPO}/" --dart-define-from-file=env.json
+          rm -f env.json
+          # Serve index.html for unknown paths too (GitHub Pages has no rewrites).
+          cp build/web/index.html build/web/404.html
+          touch build/web/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: mobile_flutter/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

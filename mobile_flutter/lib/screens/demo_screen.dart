@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -266,9 +267,9 @@ class _TestAlertCardState extends State<_TestAlertCard> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(s.testAlert, style: Theme.of(context).textTheme.titleMedium),
+          Text(kIsWeb ? s.testAlertWeb : s.testAlert, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text(s.testAlertHint, style: Theme.of(context).textTheme.bodyMedium),
+          Text(kIsWeb ? s.testAlertHintWeb : s.testAlertHint, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 10),
           if (due != null)
             Semantics(
@@ -276,7 +277,7 @@ class _TestAlertCardState extends State<_TestAlertCard> {
               child: NoteBox(
                 icon: Icons.timer_rounded,
                 color: AppTheme.demoTint,
-                text: s.testAlertCountdown(left),
+                text: kIsWeb ? s.testAlertCountdownWeb(left) : s.testAlertCountdown(left),
               ),
             )
           else
@@ -286,7 +287,7 @@ class _TestAlertCardState extends State<_TestAlertCard> {
                 style: FilledButton.styleFrom(backgroundColor: AppTheme.demo),
                 onPressed: () => app.scheduleTestAlert(widget.station.id, FloodLevel.danger),
                 icon: const Icon(Icons.notifications_active_rounded, size: 28),
-                label: Text(s.testAlert),
+                label: Text(kIsWeb ? s.testAlertWeb : s.testAlert),
               ),
             ),
         ]),

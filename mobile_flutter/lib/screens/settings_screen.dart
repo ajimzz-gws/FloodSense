@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../l10n/strings.dart';
 import '../services/location_service.dart';
+import '../services/notification_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/level_widgets.dart';
@@ -76,7 +78,7 @@ class SettingsScreen extends StatelessWidget {
               // Kept in full: it explains why the app asks for location.
               _SwitchRow(
                 title: s.locationTracking,
-                subtitle: s.locationTrackingHint,
+                subtitle: kIsWeb ? s.locationTrackingHintWeb : s.locationTrackingHint,
                 value: app.trackingEnabled,
                 onChanged: app.setTrackingEnabled,
               ),
@@ -84,13 +86,18 @@ class SettingsScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    NoteBox(icon: Icons.error_outline_rounded, strong: true, text: s.permissionDenied),
-                    const SizedBox(height: Space.sm),
-                    OutlinedButton.icon(
-                      onPressed: app.openPhoneSettings,
-                      icon: const Icon(Icons.settings_rounded),
-                      label: Text(s.openSettings),
-                    ),
+                    NoteBox(
+                        icon: Icons.error_outline_rounded,
+                        strong: true,
+                        text: LocationService.canOpenSettings ? s.permissionDenied : s.permissionDeniedWeb),
+                    if (LocationService.canOpenSettings) ...[
+                      const SizedBox(height: Space.sm),
+                      OutlinedButton.icon(
+                        onPressed: app.openPhoneSettings,
+                        icon: const Icon(Icons.settings_rounded),
+                        label: Text(s.openSettings),
+                      ),
+                    ],
                   ]),
                 ),
               const Divider(),
@@ -101,6 +108,11 @@ class SettingsScreen extends StatelessWidget {
                 value: app.alertMyStation,
                 onChanged: app.setAlertMyStation,
               ),
+              if (!NotificationService.supported)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
+                  child: NoteBox(icon: Icons.info_outline_rounded, text: s.webLimits),
+                ),
             ]),
           ),
 

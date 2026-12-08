@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    Replaced at build time by `flutter build web --base-href /REPO/`.
+    The GitHub Pages workflow (.github/workflows/deploy.yml) sets it from the
+    repository name, so assets load under https://USER.github.io/REPO/.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="FloodSense: river level readings and an LSTM water-level forecast for Kuala Terengganu (evaluation web version).">
+  <meta name="theme-color" content="#102C40">
+  <!-- Evaluation build: keep it out of search results. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="FloodSense">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>FloodSense</title>
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #F3F5F6; }
+    /* Shown until Flutter draws its first frame (slow mobile connections). */
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+      font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #102C40;
+    }
+    #loading img { width: 72px; height: 72px; border-radius: 16px; }
+  </style>
+</head>
+<body>
+  <div id="loading" aria-live="polite">
+    <img src="icons/Icon-192.png" alt="">
+    <div>Loading FloodSense…</div>
+  </div>
+  <noscript>FloodSense needs JavaScript enabled.</noscript>
+  <script>
+    // Remove the loading screen once Flutter has rendered.
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('loading');
+      if (el) el.remove();
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

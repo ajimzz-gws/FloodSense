@@ -26,6 +26,10 @@ Use `--release` on the emulator, and give `Medium_Phone` 4 GB of RAM. Debug buil
 the memory and Android's low-memory killer may close the app. If the emulator hangs, cold boot it:
 `emulator -avd Medium_Phone -no-snapshot-load`.
 
+**Web (evaluation build):** the same code builds for browsers and is published to GitHub Pages from the
+`web-evaluation` branch. What works on web, configuration and the manual publishing steps are in
+[`WEB_DEPLOYMENT.md`](WEB_DEPLOYMENT.md).
+
 ## Demo script
 
 1. **Home** shows your station's live reading (Bukit Tumbuh by default) and its 12 h forecast.

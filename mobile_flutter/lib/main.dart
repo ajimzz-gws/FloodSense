@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,6 +36,9 @@ Future<void> main() async {
   );
 }
 
+/// Widest the web layout grows on a desktop browser (logical pixels).
+const double _maxWebWidth = 520;
+
 class FloodSenseApp extends StatelessWidget {
   const FloodSenseApp({super.key});
 
@@ -49,9 +53,28 @@ class FloodSenseApp extends StatelessWidget {
       builder: (context, child) {
         final mq = MediaQuery.of(context);
         final combined = (mq.textScaler.scale(16) / 16 * scale).clamp(1.0, 2.0);
-        return MediaQuery(
+        final app = MediaQuery(
           data: mq.copyWith(textScaler: TextScaler.linear(combined)),
           child: child!,
+        );
+        // Web on a wide (desktop) screen: show the phone layout in a centred
+        // column instead of stretching it. Phones and the Android app are
+        // unchanged.
+        if (!kIsWeb || mq.size.width <= _maxWebWidth) return app;
+        return ColoredBox(
+          color: AppTheme.navy,
+          child: Center(
+            child: SizedBox(
+              width: _maxWebWidth,
+              child: MediaQuery(
+                data: mq.copyWith(
+                  size: Size(_maxWebWidth, mq.size.height),
+                  textScaler: TextScaler.linear(combined),
+                ),
+                child: ClipRect(child: child),
+              ),
+            ),
+          ),
         );
       },
       home: const HomeShell(),

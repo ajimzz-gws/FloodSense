@@ -236,6 +236,17 @@ class S {
       'Kebenaran lokasi ditolak. Benarkan dalam tetapan telefon anda.');
   String get openSettings => _t('Open phone settings', 'Buka tetapan telefon');
 
+  // Web version (evaluation build in a browser)
+  String get permissionDeniedWeb => _t(
+      'Location permission was refused. Allow location for this site in your browser settings, then reload the page.',
+      'Kebenaran lokasi ditolak. Benarkan lokasi untuk laman ini dalam tetapan pelayar anda, kemudian muat semula halaman.');
+  String get locationTrackingHintWeb => _t(
+      'Checks where you are while this page is open, so you are warned when you are near a flooding river.',
+      'Menyemak lokasi anda semasa halaman ini dibuka, supaya anda diberi amaran apabila berada dekat sungai yang banjir.');
+  String get webLimits => _t(
+      'Web version: alerts appear only while this page is open. Phone notifications and background location need the Android app.',
+      'Versi web: amaran hanya dipaparkan semasa halaman ini dibuka. Pemberitahuan telefon dan lokasi di latar belakang memerlukan aplikasi Android.');
+
   // Demo
   String get demoTitle => _t('Demo controls', 'Kawalan demo');
   String get demoStation => _t('Station', 'Stesen');
@@ -257,6 +268,11 @@ class S {
   String testAlertCountdown(int seconds) => _t(
       'Leave the app now. Alert in $seconds s.',
       'Keluar dari aplikasi sekarang. Amaran dalam $seconds saat.');
+  String get testAlertWeb => _t('Test alert in 10 seconds', 'Uji amaran dalam 10 saat');
+  String get testAlertHintWeb => _t(
+      'Sets this station to Danger after 10 seconds. In the web version the alert appears on this page, not as a phone notification.',
+      'Menetapkan stesen ini ke Bahaya selepas 10 saat. Dalam versi web, amaran dipaparkan pada halaman ini, bukan sebagai pemberitahuan telefon.');
+  String testAlertCountdownWeb(int seconds) => _t('Alert in $seconds s.', 'Amaran dalam $seconds saat.');
   String get resetAll => _t('Reset all to real data', 'Set semula ke data sebenar');
   String get realReading => _t('Real reading', 'Bacaan sebenar');
 

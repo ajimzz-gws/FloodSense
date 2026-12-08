@@ -25,6 +25,7 @@ working session.
 | **Docs** | README (root, model, app, backend), CLAUDE.md, this file |
 
 ### Partially implemented
+- **Web evaluation build (2026-12-08, branch `web-evaluation`, not pushed):** Flutter Web target, GitHub Pages workflow (`.github/workflows/deploy.yml`), web-only guards (no system notifications, no "open phone settings", phone-width column on desktop). Release web build tested in a local browser at `/FloodSense/`: live Supabase forecast and readings, MET weather, OSM map, Demo mode and the in-app Danger alert work, no console errors. Not yet tested on a real phone browser or on GitHub Pages. Needs the two repository secrets and Pages enabled; see `mobile_flutter/WEB_DEPLOYMENT.md`.
 - **Sample stations:** Besut, Dungun and Kemaman are made up and appear only in Demo mode.
 - **UI review:** several decisions are still open (see §9).
 - **Bukit Tumbuh location** in the app (5.31, 103.10) is **approximate**, and the 5 km alert zone depends on it.
@@ -204,6 +205,7 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 
 ## 8. Next steps (priority order)
 
+0. **Web evaluation:** add the `SUPABASE_URL` / `SUPABASE_ANON_KEY` repository secrets, set Pages source to GitHub Actions, push `web-evaluation`, then test the live URL on Android Chrome and iPhone Safari (location prompt, layout, alert) before sending it to SUS respondents.
 1. **Check Drawbridge live in the app** (the `station_readings` table now exists and publishes).
 2. **Commit and push** the README and handover updates, after the user approves.
 3. **Decide the open UI items** (§9); decide the two open items there, and the Home layout proposal (§9, after the user's second opinion).
