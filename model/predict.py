@@ -113,7 +113,9 @@ def load_model():
 def forecast(hourly: pd.DataFrame, now: datetime) -> dict:
     model, scaler, cfg = load_model()
     observed = hourly[F.TARGET].dropna()
-    observed = observed[observed.index <= now]
+    # Only hours that have ended: a half-filled hour's mean is not what the
+    # model was trained on (labels are the start of the hour).
+    observed = observed[observed.index + pd.Timedelta(hours=1) <= now]
     if observed.empty:
         return {"status": "no_observations"}
 
@@ -270,12 +272,15 @@ def _post(env: dict, path: str, body, prefer: str) -> str:
     if not url or not key:
         return "skipped (no SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY in model/.env)"
     import requests
-    r = requests.post(
-        supabase_base(url) + "/rest/v1/" + path,
-        headers={"apikey": key, "Authorization": f"Bearer {key}",
-                 "Content-Type": "application/json", "Prefer": prefer},
-        json=body, timeout=30,
-    )
+    try:
+        r = requests.post(
+            supabase_base(url) + "/rest/v1/" + path,
+            headers={"apikey": key, "Authorization": f"Bearer {key}",
+                     "Content-Type": "application/json", "Prefer": prefer},
+            json=body, timeout=30,
+        )
+    except requests.RequestException as exc:
+        return f"FAILED: {type(exc).__name__}"
     if r.status_code == 404 and "PGRST205" in r.text:
         return f"FAILED: table missing - run supabase/schema.sql ({path.split('?')[0]})"
     if r.status_code >= 300:
