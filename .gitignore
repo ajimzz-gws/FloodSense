@@ -17,13 +17,12 @@ mobile_flutter/env.json
 # --- Demo video project and media (kept local; video is linked from README) ---
 demo-video/
 
-# --- Python backend ---
+# --- Python ---
 __pycache__/
 *.pyc
 .venv/
 venv/
 .env
-backend/*.db
 
 # --- Flutter app ---
 **/.dart_tool/

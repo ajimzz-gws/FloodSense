@@ -163,15 +163,17 @@ class Scaler:
         return asdict(self)
 
 
-def level_label(metres: float) -> str:
-    """Map a level to the JPS stage name used by the app."""
-    if metres >= THRESHOLDS["danger"]:
-        return "danger"
-    if metres >= THRESHOLDS["warning"]:
-        return "warning"
-    if metres >= THRESHOLDS["alert"]:
-        return "alert"
+def stage_for(metres: float, thresholds: dict) -> str:
+    """JPS stage for a level, given that station's thresholds."""
+    for stage in ("danger", "warning", "alert"):
+        if metres >= thresholds[stage]:
+            return stage
     return "normal"
+
+
+def level_label(metres: float) -> str:
+    """JPS stage name for a Bukit Tumbuh level."""
+    return stage_for(metres, THRESHOLDS)
 
 
 def save_json(path: Path, obj) -> None:

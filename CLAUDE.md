@@ -34,7 +34,6 @@ committed to git; `data/raw/` and `data/csv/` are ignored (regenerate them).
   The model runs only on the forecasting laptop; it publishes the predicted numbers
   to Supabase (`supabase/schema.sql`) and the app reads them with the anon key.
   See `model/README.md`.
-- `backend/`: FastAPI service, paused. Push delivery is not configured (FCM planned).
 - `demo-video/`: local only, git-ignored. Never commit it.
 - `DEVELOPMENT_HANDOVER.md`: current project state and next steps (not durable rules).
 
@@ -217,7 +216,8 @@ treat the station notes as a first guess.
   for forecasts; `model/output/readings.json` is already a readings list).
 - **Emulator** `Medium_Phone` needs 4 GB RAM; if it hangs, cold boot with
   `emulator -avd Medium_Phone -no-snapshot-load`.
-- **Verifying changes:** `flutter analyze` + `flutter test`; for model or pipeline
+- **Verifying changes:** `flutter analyze` + `flutter test`; `python pipeline/test_qc.py`
+  (missing codes and QC rules); for model or pipeline
   edits, compare `predict.forecast()` output and `make_windows()` results on a
   frozen live snapshot, and check that `build` reproduces the committed
   `floodsense_hourly.csv`.

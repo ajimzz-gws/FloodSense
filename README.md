@@ -28,9 +28,8 @@
 13. [Deployment and the Laptop](#deployment-and-the-laptop)
 14. [Security](#security)
 15. [Testing](#testing)
-16. [Backend (paused)](#backend-paused)
-17. [Development History](#development-history)
-18. [Roadmap](#roadmap)
+16. [Development History](#development-history)
+17. [Roadmap](#roadmap)
 
 ---
 
@@ -71,7 +70,6 @@ OpenStreetMap tiles ────────────────────
 | **Pipeline** | Python, `requests`, `pandas` |
 | **Storage / API** | Supabase: Postgres + auto-generated REST API, row level security |
 | **Scheduling** | Windows Task Scheduler |
-| **Backend** | FastAPI + SQLite (paused, not used by the app) |
 
 The **model never leaves the laptop**: only the predicted numbers are published. The app reads them
 with Supabase's public **anon** key, which can only read.
@@ -102,7 +100,6 @@ This is a **prototype** for a university final-year project.
 | Weather forecast | **Live** from MET Malaysia, with an offline fallback |
 | Alerts | Decided **on the phone** (local notifications); server push is planned |
 | Location tracking | Continuous, as an Android foreground service |
-| Backend | Paused; the app does not call it |
 | Platforms | Android (tested on the Android emulator; a real-phone test is still to do) |
 
 The detailed state, known issues and next steps are in
@@ -139,8 +136,7 @@ FloodSense/
 │   ├── train.py, predict.py, features.py, net.py
 │   ├── artifacts/               # trained model, config, report, test plot
 │   └── README.md
-├── supabase/schema.sql          ← `predictions` + `station_readings` tables and read-only policies
-└── backend/                     ← FastAPI backend (paused)
+└── supabase/schema.sql          ← `predictions` + `station_readings` tables and read-only policies
 ```
 
 ---
@@ -372,7 +368,6 @@ push (FCM), would remove that dependency in a production version.
   commit it or put it in the app.
 - Both `env.json` and `model/.env` are git-ignored.
 - The user's location **never leaves the phone**; the zone check runs on the device.
-- The paused backend has no authentication. **Do not deploy it as-is.**
 
 ---
 
@@ -386,21 +381,6 @@ flutter test      # 33 tests: thresholds, alert rules, MET translation, Supabase
 
 For model or pipeline changes: compare `predict.forecast()` and the training windows on a frozen
 live snapshot, and check that `build` reproduces the committed `floodsense_hourly.csv`.
-
----
-
-## Backend (paused)
-
-`backend/` is a **FastAPI** service with station, user, prediction and notification endpoints, using
-SQLite for storage. The Flutter app does not call it. Push delivery is not configured (Firebase Cloud
-Messaging is the planned provider), and it has no authentication. See
-[`backend/README.md`](backend/README.md).
-
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn main:app --host 127.0.0.1 --port 8000 --reload   # docs at http://localhost:8000/docs
-```
 
 ---
 

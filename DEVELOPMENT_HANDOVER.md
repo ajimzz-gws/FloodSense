@@ -22,7 +22,7 @@ working session.
 | **LSTM** | PyTorch model trained (`model/artifacts/`, version `lstm-bt-20261202-1024`), report + plot generated |
 | **Live forecasting** | `model/predict.py` runs hourly on the laptop via Windows Task Scheduler: upserts the latest reading of Bukit Tumbuh and Drawbridge to `station_readings`, then publishes one forecast row to `predictions` |
 | **Supabase** | Project created by the user; `predictions` table + RLS (anon read-only) applied; publish and anon read verified. `station_readings` created by the user on 2026-12-04; hourly runs log `supabase readings: published` |
-| **Docs** | README (root, model, app, backend), CLAUDE.md, this file |
+| **Docs** | README (root, model, app), CLAUDE.md, this file |
 
 ### Partially implemented
 - **Sample stations:** Besut, Dungun and Kemaman are made up and appear only in Demo mode.
@@ -30,7 +30,6 @@ working session.
 - **Bukit Tumbuh location** in the app (5.31, 103.10) is **approximate**, and the 5 km alert zone depends on it.
 - **Warning-level forecasting:** the model is accurate overall but rarely predicts Warning peaks (see §5).
 - **Background tracking:** works while the app is open or in the background; stops if the app is swiped away or the phone restarts.
-- **Backend (`backend/`):** paused. It runs and its smoke test passes, but it is an Expo-era prototype with mock Klang Valley stations, no authentication, and push delivery stubbed out.
 
 ### Not started
 - Server-side push (Firebase Cloud Messaging topic per alert zone).
@@ -63,7 +62,6 @@ OpenStreetMap tiles ────────────────────
 | **Model** | PyTorch 2.15 (CPU), numpy, pandas, matplotlib | `model/features.py` (shared train/live features), `model/net.py`, `model/train.py`, `model/predict.py` |
 | **Scheduling** | Windows Task Scheduler task "FloodSense hourly forecast", at :10 past each hour, only while logged in | `model/run_hourly.ps1`, `model/register_task.ps1` |
 | **Database** | Supabase Postgres, tables `public.predictions` and `public.station_readings`, RLS: anon/authenticated SELECT only; the laptop writes with service_role | `supabase/schema.sql` |
-| **Backend** | FastAPI + SQLite (paused, not used by the app) | `backend/` |
 
 **Data contract (`predictions` row):** `station_id, station_name, model_version, issued_at, based_on,
 observed_level_m, observed_stage, peak_level_m, peak_time, peak_stage, forecast[{time, level_m, stage}×12],
@@ -95,9 +93,9 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 | `316e676` | Flutter prototype, MET weather card, app icon |
 | `6c1494c` | Baseline: original Expo app + FastAPI backend |
 
-**Deleted:** `mobile/` (Expo / React Native app), `preview_ui.html`, the backend's Expo push code, the `AlertArea` Pydantic model.
+**Deleted:** `mobile/` (Expo / React Native app), `preview_ui.html`, the backend's Expo push code, the `AlertArea` Pydantic model; on 2026-12-15 the whole paused FastAPI `backend/` (unused by the app, unauthenticated `GET /users/`; still in git history).
 **Local-only (git-ignored) state that matters:** `model/.env`, `mobile_flutter/env.json`, `model/output/`,
-`pipeline/data/raw/` (~397 MB) and `pipeline/data/csv/` (~119 MB), `backend/floodsense.db`, `demo-video/`.
+`pipeline/data/raw/` (~397 MB) and `pipeline/data/csv/` (~119 MB), `demo-video/`.
 
 ---
 
@@ -156,10 +154,6 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 - The forecast only runs while the laptop is on and the user is logged in. Free Supabase projects pause after about a week without activity.
 - Release builds are signed with the debug key.
 
-**Backend (paused)**
-- No authentication: `GET /users/` exposes emails, home addresses, locations and push tokens. CORS allows any origin with credentials. **Do not deploy as-is.**
-- Mock Klang Valley stations, unrelated to the app; push delivery returns 501.
-
 ---
 
 ## 6. Testing
@@ -174,7 +168,6 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 | LSTM output unchanged by the audit (same frozen input) | 12 values + stages identical | 2026-12-03 |
 | Training windows unchanged (11,068, fingerprint `cdd590b3adef0514`) | Identical | 2026-12-03 |
 | Hourly table rebuilt from cache vs committed CSV | Byte-identical | 2026-12-03 |
-| Backend smoke test (FastAPI TestClient, temporary DB) | 9 / 9 pass | 2026-12-03 |
 | Supabase publish → anon read → anon write | published / 200 / 401 | 2026-12-03 |
 | Hourly scheduled run | Result 0, `supabase: published` at 02:10 | 2026-12-03 |
 | Emulator walk-through (Home, Stations, Map, Settings, Demo, flood scenario with served test data, restart without repeat alert) | Passed | 2026-12-02/03 |
@@ -189,7 +182,6 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 - The **no-reading** state (live station before its first reading) and the **stale-reading** warning (> 3 h) were not seen on screen; the live data was fresh.
 - Map screen and the Demo screen at Extra large text.
 - Long-run reliability of the scheduled task (sleep, reboot, network loss).
-- The backend has no test suite of its own.
 
 ---
 
@@ -214,7 +206,7 @@ rain sums, tide and hour of day, plus the forecast tide for t+1…t+12. The outp
 8. **Forecast-based early warning in the app** (e.g. notify when the forecast reaches Warning), clearly labelled as a forecast.
 9. **Report work:** related-work comparison with JPS MyPublicInfoBanjir (verify its current features first).
 10. **Distribution readiness:** a real signing key, and a production tile provider if the app is shared widely.
-11. **Backend decision:** add authentication or retire it; FCM topic-per-zone push if server-side alerts are needed.
+11. **Server push:** FCM topic-per-zone if server-side alerts are needed (the old FastAPI backend was removed; start fresh).
 12. **Tests:** a widget test for the forecast card (empty and inconsistent forecasts); consider CI for `flutter analyze` / `flutter test`.
 
 ---

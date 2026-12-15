@@ -1,7 +1,7 @@
 # FloodSense (Flutter prototype)
 
 Flood alert app for Terengganu river stations. **Prototype:** Bukit Tumbuh and Drawbridge are live.
-Three sample stations appear only in Demo mode, and the app does not use the FastAPI backend.
+Three sample stations appear only in Demo mode.
 
 **Live data:** the weather forecast comes from MET Malaysia via the government open data API,
 so it needs internet. If the request fails, the app shows the last forecast it saved.

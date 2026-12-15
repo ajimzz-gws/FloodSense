@@ -54,7 +54,6 @@ LIVE_SERIES = [
     ("TOKADIS", "rf"),
     ("5331010_", "rf"),
 ]
-LIVE_STATIONS = list(dict.fromkeys(st for st, _ in LIVE_SERIES))
 
 # Stations whose latest reading is published for the app (table
 # station_readings). Bukit Tumbuh's level is already fetched for the model;
@@ -174,14 +173,6 @@ def forecast(hourly: pd.DataFrame, now: datetime) -> dict:
     }
 
 
-def stage_for(metres: float, thresholds: dict) -> str:
-    """JPS stage for a level, given that station's thresholds."""
-    for stage in ("danger", "warning", "alert"):
-        if metres >= thresholds[stage]:
-            return stage
-    return "normal"
-
-
 def latest_reading(station: str) -> dict | None:
     """Newest QC'd 5-minute water level from the live fetch, with the
     station's own JPS thresholds (from the response's `info`)."""
@@ -208,7 +199,7 @@ def latest_reading(station: str) -> dict | None:
         "station_name": info.get("name") or C.STATIONS[station]["name"],
         "observed_at": _tz(t.isoformat()),
         "level_m": round(level, 3),
-        "stage": stage_for(level, thresholds),
+        "stage": F.stage_for(level, thresholds),
         "thresholds": thresholds,
         "recent": [{"time": _tz(ts.isoformat()), "level_m": round(float(v), 3)}
                    for ts, v in recent.items()],
